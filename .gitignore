@@ -1,0 +1,6 @@
+# Python caches made by serve.py / lookup.py
+__pycache__/
+*.pyc
+# never commit your own data or keys here
+*.zip
+*.tar.gz

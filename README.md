@@ -1,0 +1,102 @@
+# Hidden Shelf
+
+**A private home for your board game collection.** Keep track of the games you own, sold or gave away, and browse them on a shelf that looks like the real thing.
+
+![Pick a game and its page flips open from where it sits, then a band of gold light wipes it away in a drift of star dust](docs/hidden-shelf-demo.gif)
+
+## What it does
+
+- Shows your games as a 3D carousel, a wall of covers, or a cube shelf.
+- Marks each game as Owned, Sold, Given away or Wish list, gives it your own 1 to 5 stars, and tracks the plays. You can filter and sort by your rating.
+- Gives every game its own page, styled like a rulebook, with how to play, videos and similar games.
+- Picks a game for you when you can't decide ("What should we play?").
+- Adds a new game for you: type part of its name and pick it from the BoardGameGeek results, and it fetches the details, cover and videos (both hosting options below include this search). Only games found on BoardGameGeek can be added.
+- Adds games from a BoardGameGeek collection: type a BoardGameGeek username, or choose the CSV you download from your collection page ("Download board games: all", you need to be logged in) or a saved collection page. Owned becomes Owned (also For Trade and Preordered), Prev. Owned becomes Owned on the Cull list, and Want to Play, Want to Buy and Wishlist become Wish. BoardGameGeek's 1 to 10 rating becomes your 1 to 5 stars (1-2 is one star, 9-10 is five) and the play count comes along. Games already on your shelf are never changed, except that a missing rating or play count is filled in.
+- Runs on your own Windows PC or home Linux server. No account, no cloud, and your data stays at home.
+
+## Screenshots
+
+Click a picture to see it larger.
+
+<table>
+  <tr>
+    <td align="center"><a href="docs/carousel.jpg"><img src="docs/carousel.jpg" alt="The carousel of box covers"></a><br>Carousel</td>
+    <td align="center"><a href="docs/wall.jpg"><img src="docs/wall.jpg" alt="The wall of covers"></a><br>Wall</td>
+    <td align="center"><a href="docs/shelf.jpg"><img src="docs/shelf.jpg" alt="The cube shelf"></a><br>Shelf</td>
+    <td align="center"><a href="docs/game-page.jpg"><img src="docs/game-page.jpg" alt="A game page, styled as a rulebook page"></a><br>Game page</td>
+  </tr>
+</table>
+
+## Using it
+
+- **How to use.** The "..." button at the top right has a "How to use" window, and so does the empty shelf.
+- **Where your data lives.** On a Windows PC, your shelf is saved in the browser you use it in. On a Linux server, the server keeps the shelf and every device you open it on stays in step with it automatically.
+- **Each browser keeps its own copy (Windows hosting).** A shelf set up on your PC is not on your phone until you move it: use **Send to client** (see below) or export a backup and restore it there.
+- **Back up now and then.** Clearing your browser's site data wipes the shelf. Safari on iPhone can also clear a site you have not opened for about a week, unless you add it to the Home Screen. Chrome and Edge are safer. A backup file keeps everything safe.
+- **Starting again.** "Reset Hidden Shelf" in the same window makes a full backup first, and only after that finishes and you type RESET does it erase everything on this device: your records, photos, videos and covers, but also every game with its details and box art, and your settings. The shelf is then truly empty. Restore the backup zip (the empty shelf has an Restore button) and everything comes back, games included. The backup zip carries the whole game library, so it also fills a blank app on another device. Backups made before version 1.33 do not hold the games, so they only bring back your records.
+- **Save into a folder (optional).** In Chrome or Edge on a computer, "..." then "Link a folder" saves every change into a folder you choose, as a file you control.
+- **Simple and Advanced mode.** Once your shelf has games it starts in Simple mode (view only), so a stray tap can't change anything. Tap the padlock at the top to edit. An empty shelf starts in editing mode, so you can restore a backup or add games straight away.
+
+## Games and the first start
+
+Hidden Shelf comes with **no games of its own**. The first time you open it, the shelf is empty and offers two buttons:
+
+- **Sample board games (10)** loads ten recent games (Magical Athlete, Tag Team, Compile: Main 1, Kabuto Sumo: Sakura Slam, SETI, DroPolter, Come Sail Away!, Sky Team, Long Shot: The Dice Game and Clank!: Catacombs), each with a rating of 3 to 5 stars so you can try the filters and the shining star on the game page. They live in the `sample/` folder.
+- **Restore a backup (.zip)** brings back your own shelf from a backup made with "Export everything". That backup carries your games, their box art and photos, and all your records, so it also fills a blank app on another device.
+
+Your games are stored in your own browser, not in the app's files. "Reset Hidden Shelf" empties the shelf again.
+
+## Host it yourself
+
+Hidden Shelf is a small set of web files plus a tiny helper (`serve.py`, Python 3.8 or newer, standard library only) that serves them and searches BoardGameGeek for you. It needs no database, no sign-up and nothing to build. Pick where to run it.
+
+Don't open `index.html` by double-clicking it: browsers won't let a page opened that way load its own files, and without the helper there is no **Add a game**.
+
+### Windows (your own PC)
+
+1. Download this repository: click the green **Code** button, then **Download ZIP**, and unzip it (or `git clone` it).
+2. Install [Python](https://www.python.org/downloads/) and tick **Add python.exe to PATH** during the install.
+3. Double-click **`start.bat`**. Hidden Shelf opens in your browser at <http://localhost:8080>. Leave the black window open while you use it; close it to stop.
+
+**Use it from your phone on the same Wi-Fi:** double-click **`start-lan.bat`** instead. The window shows an address such as `http://192.168.1.23:8080`; open it on the phone. If Windows asks, allow Python on **Private networks**. Each device keeps its own shelf: to copy yours over, open the "..." menu on the PC, **Backup and sync**, **Send to client**, and scan the QR code with the phone. Anyone on the same network can open it while it runs, so use it at home only.
+
+Best when the PC is on whenever you want to use the app. For a shelf that is always there and shared by every device, use a Linux server.
+
+### Linux (an always-on home server)
+
+A mini PC or Raspberry Pi can host Hidden Shelf for every device at home, and **keeps the shelf on the server**: every phone, tablet and computer you open it on stays in step with it. Needs Python 3.8+ and systemd (Debian, Ubuntu, Raspberry Pi OS, Fedora, Arch, Manjaro and most others).
+
+```bash
+git clone https://github.com/dbkungfu/hiddenshelf.git
+cd hiddenshelf
+sudo bash install-linux.sh          # or: sudo bash install-linux.sh 8090  for another port
+```
+
+The script copies the app to `/opt/hidden-shelf`, runs it as the service `hidden-shelf` under its own user (it starts at boot and restarts if it stops), and prints the address to open, such as `http://192.168.1.25:8080`. If your firewall is on, it also prints the command to let your home network in.
+
+- **First time:** open the address on one device and restore a backup there (or load the sample). Every other device then gets the shelf by itself.
+- **Sync:** changes go up within seconds; other devices pick them up when opened, or every 30 seconds while on screen. Where two devices changed the same game, the newest change wins. Changes made while the server is unreachable go up when it is back.
+- **Your data:** `/opt/hidden-shelf/data`. Updates never touch it, and the server keeps the last 5 versions of each data file.
+- **Update:** `git pull`, then run `sudo bash install-linux.sh` again.
+- **Check on it:** `systemctl status hidden-shelf` and `journalctl -u hidden-shelf`.
+- **Remove it:** `sudo bash install-linux.sh --uninstall` (keeps your shelf data; add `--purge` to delete that too).
+
+There is no login: anyone on your home network can open it. Don't open its port to the internet.
+
+**Installing to the home screen and offline use** need a secure (https) address, which these plain home addresses are not. Everything else works.
+
+## Free to use, not to sell
+
+Hidden Shelf is **free for personal and non-commercial use**. You can use it, change it for yourself and share it, as long as it stays non-commercial and you keep the license with it.
+
+You may **not** sell it, sell a copy or something built from it, include it in a paid product or service, or use it to make money.
+
+It uses the [PolyForm Noncommercial License 1.0.0](LICENSE.md). Please read the license for the exact terms. If you want to use it commercially, ask first.
+
+## About
+
+Made by **dbkungfu**: [GitHub](https://github.com/dbkungfu) and [BoardGameGeek](https://boardgamegeek.com/profile/dbkungfu).
+
+Hidden Shelf is an independent hobby project. It is not affiliated with BoardGameGeek or GitHub. Game names, box covers and descriptions belong to their publishers and owners. The game information comes from sources such as BoardGameGeek and YouTube, and is shown only so the shelf can display your own collection. It is not covered by the license.
+
+Fonts: [Fraunces](https://fonts.google.com/specimen/Fraunces), [Nunito](https://fonts.google.com/specimen/Nunito) and [Caveat](https://fonts.google.com/specimen/Caveat), under the SIL Open Font License.

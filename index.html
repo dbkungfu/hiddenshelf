@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hidden Shelf</title>
+<meta name="description" content="A private shelf for the board games I own, sold and gave away.">
+<meta name="theme-color" content="#15121d">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="glow" id="glowA" aria-hidden="true"></div>
+<div class="glow" id="glowB" aria-hidden="true"></div>
+
+<div class="app" id="app">
+  <header class="top">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="7" width="12" height="18" rx="2.5" transform="rotate(-14 10 16)" fill="#6d5bd0"/><rect x="10" y="6" width="12" height="19" rx="2.5" fill="#e0617a"/><rect x="16" y="7" width="12" height="18" rx="2.5" transform="rotate(14 22 16)" fill="#f2b84b"/></svg>
+      <span class="brand-name">Hidden Shelf</span>
+      <span class="brand-ver" id="appVer"></span>
+    </div>
+    <nav class="tabs" id="tabs" aria-label="Shelf">
+      <button type="button" data-tab="owned" aria-pressed="true" data-tip="Owned"><svg class="ic" aria-hidden="true"><use href="#i-owned"/></svg><span class="lab">Owned</span> <span class="n"></span></button>
+      <button type="button" data-tab="sold" aria-pressed="false" data-tip="Sold"><svg class="ic" aria-hidden="true"><use href="#i-sold"/></svg><span class="lab">Sold</span> <span class="n"></span></button>
+      <button type="button" data-tab="given_away" aria-pressed="false" data-tip="Given away"><svg class="ic" aria-hidden="true"><use href="#i-given_away"/></svg><span class="lab">Given away</span> <span class="n"></span></button>
+      <button type="button" data-tab="wish" aria-pressed="false" data-tip="Wish"><svg class="ic" aria-hidden="true"><use href="#i-wish"/></svg><span class="lab">Wish</span> <span class="n"></span></button>
+      <button type="button" data-tab="all" aria-pressed="false" data-tip="All"><svg class="ic" aria-hidden="true"><use href="#i-all"/></svg><span class="lab">All</span> <span class="n"></span></button>
+    </nav>
+    <div class="tools">
+      <div class="search" id="search">
+        <button type="button" class="icon" id="searchBtn" aria-label="Search games" title="Search (/)">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>
+        </button>
+        <input id="searchInput" type="search" placeholder="Find a game" autocomplete="off" aria-label="Find a game">
+      </div>
+      <div class="viewseg" id="viewSeg" role="group" aria-label="How to browse">
+        <button type="button" class="icon" data-view="carousel" aria-pressed="true" aria-label="Carousel" data-tip="Carousel"><svg class="ic" aria-hidden="true"><use href="#i-view_flow"/></svg></button>
+        <button type="button" class="icon" data-view="wall" aria-pressed="false" aria-label="Wall of games" data-tip="Wall of games"><svg class="ic" aria-hidden="true"><use href="#i-view_wall"/></svg></button>
+        <button type="button" class="icon" data-view="spines" aria-pressed="false" aria-label="Spine shelf" data-tip="Spine shelf"><svg class="ic" aria-hidden="true"><use href="#i-view_spines"/></svg></button>
+      </div>
+      <button type="button" class="icon" id="viewBtn" aria-label="Show the wall of games" data-tip="Wall of games"><svg class="ic" aria-hidden="true"><use id="viewUse" href="#i-view_wall"/></svg></button>
+      <button type="button" class="icon" id="pickBtn" aria-label="Pick a game to play" title="Pick a game to play">
+        <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1.2" class="f"/><circle cx="15" cy="15" r="1.2" class="f"/><circle cx="15" cy="9" r="1.2" class="f"/><circle cx="9" cy="15" r="1.2" class="f"/></svg>
+      </button>
+      <button type="button" class="icon" id="fxBtn" aria-label="Cinematic effects are on. Tap to turn them off" data-tip="Cinematic effects on" aria-pressed="true"><svg class="ic" aria-hidden="true"><use id="fxUse" href="#i-cine_on"/></svg></button>
+      <button type="button" class="icon" id="fsBtn" aria-label="Full screen" data-tip="Full screen" aria-pressed="false" hidden><svg class="ic" aria-hidden="true"><use id="fsUse" href="#i-fs_on"/></svg></button>
+      <button type="button" class="icon" id="soundBtn" aria-label="Sound is on. Tap to turn it off" data-tip="Sound on" aria-pressed="true"><svg class="ic" aria-hidden="true"><use id="soundUse" href="#i-sound_on"/></svg></button>
+      <button type="button" class="icon modebtn" id="modeBtn" aria-label="View only. Tap to allow editing" data-tip="View only" aria-pressed="false"><svg class="ic" aria-hidden="true"><use id="modeUse" href="#i-lock"/></svg><span class="lab" id="modeLab">View only</span></button>
+      <button type="button" class="icon" id="menuBtn" aria-label="Menu: backup, collection at a glance, how to use, shortcuts, about" title="Menu">
+        <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" class="f"/><circle cx="12" cy="12" r="1.6" class="f"/><circle cx="19" cy="12" r="1.6" class="f"/></svg>
+        <i class="dot" id="menuDot" hidden></i>
+      </button>
+    </div>
+  </header>
+
+  <div class="chips" id="chips" role="group" aria-label="Quick filters"></div>
+
+  <main class="stage" id="stage" tabindex="0" aria-label="Game carousel. Use the arrow keys to browse, Enter to open.">
+    <div class="floor" aria-hidden="true"></div>
+    <div class="rail" id="rail" role="listbox" aria-label="Games"></div>
+    <button type="button" class="navbtn prev" id="prevBtn" aria-label="Previous game"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button type="button" class="navbtn next" id="nextBtn" aria-label="Next game"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button type="button" class="autobtn" id="autoBtn" aria-pressed="true" aria-label="Auto rotate is on" data-tip="Turns by itself after 10 seconds without a touch"><svg class="ic" aria-hidden="true"><use href="#i-auto"/></svg><span id="autoLab">Auto</span></button>
+    <div class="welcome" id="welcome" hidden>
+      <h2>Your shelf is empty</h2>
+      <p>There are no games on this device yet. Try the sample shelf, or restore a backup zip to bring back your own games, box art and records.</p>
+      <div class="btns">
+        <button type="button" class="btn accent" id="welcomeSample">Sample board games (10)</button>
+        <button type="button" class="btn ghost" id="welcomeImport">Restore a backup (.zip)</button>
+        <button type="button" class="btn accent" id="welcomePC" hidden>Get my shelf from the server</button>
+      </div>
+      <button type="button" class="linkbtn" id="welcomeHow">How to use Hidden Shelf</button>
+      <p class="welcome-note" id="welcomeNote" aria-live="polite"></p>
+      <input type="file" id="welcomeFile" accept=".zip,.json,application/zip,application/json" hidden>
+    </div>
+    <div class="empty" id="empty" hidden>
+      <p class="empty-title" id="emptyTitle">No games here</p>
+      <p class="empty-text" id="emptyText"></p>
+      <button type="button" class="btn" id="emptyReset">Clear filters</button>
+    </div>
+    <div class="banner" id="banner" hidden></div>
+  </main>
+
+  <section class="wall" id="wall" hidden aria-label="Wall of games">
+    <div class="wall-scroll" id="wallScroll"><div class="wall-sizer"></div></div>
+    <nav class="wall-rail" aria-label="Jump to letter"></nav>
+    <div class="empty" id="wallEmpty" hidden>
+      <p class="empty-title" id="wallEmptyTitle">No games here</p>
+      <p class="empty-text" id="wallEmptyText"></p>
+      <button type="button" class="btn" id="wallEmptyReset">Clear filters</button>
+    </div>
+    <div class="bulk" id="bulk" hidden role="toolbar" aria-label="Actions for the selected games"></div>
+  </section>
+
+  <section class="spines" id="spines" hidden aria-label="Spine shelf">
+    <div class="spine-scroll" id="spineScroll"></div>
+    <div class="empty" id="spineEmpty" hidden>
+      <p class="empty-title" id="spineEmptyTitle">No games here</p>
+      <p class="empty-text" id="spineEmptyText"></p>
+      <button type="button" class="btn" id="spineEmptyReset">Clear filters</button>
+    </div>
+  </section>
+
+  <section class="info" id="info" aria-live="polite">
+    <h1 id="gTitle"></h1>
+    <p class="meta" id="gMeta"></p>
+    <p class="blurb" id="gBlurb"></p>
+  </section>
+
+  <footer class="scrub" id="scrub">
+    <button type="button" class="hidden-note" id="hiddenNote" hidden></button>
+    <div class="track" id="track" role="slider" aria-label="Position in the shelf" tabindex="0">
+      <div class="ticks" id="ticks"></div>
+      <div class="letters" id="letters"></div>
+      <div class="thumb" id="thumb"></div>
+    </div>
+    <div class="count"><span id="posNow">0</span> of <span id="posTotal">0</span></div>
+  </footer>
+</div>
+
+<!-- Game detail -->
+<section class="detail" id="detail" hidden aria-modal="true" role="dialog" aria-labelledby="dTitle">
+  <div class="card-flip" id="cardFlip">
+  <div class="card-back" id="cardBack" aria-hidden="true"><i class="cb-title" id="cardBackTitle"></i><b class="cb-bar"></b></div>
+  <div class="detail-card" id="detailCard">
+    <div class="detail-glow" id="detailGlow" aria-hidden="true"></div>
+    <i class="card-flash" id="cardFlash" aria-hidden="true"></i>
+    <button type="button" class="close" id="detailClose" aria-label="Close game"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="detail-scroll" id="detailScroll">
+      <div class="d-hero">
+        <div class="d-cover" id="dCover"><div class="cover-art" id="dCoverArt"><img id="dCoverImg" alt=""><i class="cover-shine" id="dCoverShine" aria-hidden="true"></i><span class="cover-note" id="dCullNote" aria-hidden="true" hidden>CULL</span><span class="cover-star" id="dRateStar" aria-hidden="true" hidden><i class="cs-halo"></i><i class="cs-ring"></i><i class="cs-rim"></i><b class="cs-body"><span class="cs-num"></span></b></span></div><div class="cover-tools" id="coverTools"></div></div>
+        <div class="d-head">
+          <h2 id="dTitle"></h2>
+          <p class="d-meta" id="dMeta"></p>
+          <p class="d-desc" id="dDesc"></p>
+          <div class="d-status" id="dStatus"></div>
+        </div>
+      </div>
+      <div class="d-body" id="dBody"></div>
+    </div>
+  </div>
+  </div>
+</section>
+
+<!-- The menu: backup and sync, collection at a glance, how to use, shortcuts, about (tabs) -->
+<dialog class="sheet wide" id="settings" aria-labelledby="settingsTitle">
+  <form method="dialog" class="sheet-head">
+    <h2 id="settingsTitle">Hidden Shelf</h2>
+    <button class="close inline" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </form>
+  <div class="dtabs" id="settingsTabs" role="tablist" aria-label="Menu"></div>
+  <div class="sheet-body" id="settingsBody" role="tabpanel" tabindex="-1"></div>
+</dialog>
+
+<!-- Restore: merge or replace -->
+<dialog class="sheet" id="importAsk" aria-labelledby="importAskTitle">
+  <form method="dialog" class="sheet-head">
+    <h2 id="importAskTitle">Restore from a backup</h2>
+    <button class="close inline" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </form>
+  <div class="sheet-body" id="importAskBody"></div>
+</dialog>
+
+<!-- Allow editing -->
+<dialog class="sheet" id="modeAsk" aria-labelledby="modeAskTitle">
+  <form method="dialog" class="sheet-head">
+    <h2 id="modeAskTitle">Allow editing?</h2>
+    <button class="close inline" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </form>
+  <div class="sheet-body" id="modeAskBody"></div>
+</dialog>
+
+<!-- Add games from a BoardGameGeek collection -->
+<dialog class="sheet wide" id="bggColl" aria-labelledby="bggCollTitle">
+  <form method="dialog" class="sheet-head">
+    <h2 id="bggCollTitle">Add from a BoardGameGeek collection</h2>
+    <button class="close inline" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </form>
+  <div class="sheet-body" id="bggCollBody"></div>
+</dialog>
+
+<!-- Reset Hidden Shelf: back up, then erase everything -->
+<dialog class="sheet" id="resetAsk" aria-labelledby="resetAskTitle">
+  <form method="dialog" class="sheet-head">
+    <h2 id="resetAskTitle">Reset Hidden Shelf</h2>
+    <button class="close inline" aria-label="Close without erasing"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </form>
+  <div class="sheet-body" id="resetAskBody"></div>
+</dialog>
+
+<!-- Export for another app -->
+<dialog class="sheet" id="appExport" aria-labelledby="appExportTitle">
+  <form method="dialog" class="sheet-head">
+    <h2 id="appExportTitle">Top Shelf export</h2>
+    <button class="close inline" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </form>
+  <div class="sheet-body" id="appExportBody"></div>
+</dialog>
+
+<!-- Why is a game going on the cull list? -->
+<dialog class="sheet" id="handoff" aria-labelledby="handoffTitle">
+  <form method="dialog" class="sheet-head">
+    <h2 id="handoffTitle">Send to client</h2>
+    <button class="close inline" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </form>
+  <div class="sheet-body" id="handoffBody"></div>
+</dialog>
+<dialog class="sheet" id="cullWhy" aria-labelledby="cullWhyTitle">
+  <form method="dialog" class="sheet-head">
+    <h2 id="cullWhyTitle">Why does it have to go?</h2>
+    <button class="close inline" aria-label="Close without culling"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </form>
+  <div class="sheet-body" id="cullWhyBody"></div>
+</dialog>
+
+<!-- Rate a game (from the quick-action ring) -->
+<dialog class="sheet" id="rateAsk" aria-labelledby="rateAskTitle">
+  <form method="dialog" class="sheet-head">
+    <h2 id="rateAskTitle">How good is it?</h2>
+    <button class="close inline" aria-label="Close without rating"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </form>
+  <div class="sheet-body" id="rateAskBody"></div>
+</dialog>
+
+<!-- Filters -->
+<dialog class="sheet" id="filters" aria-labelledby="filtersTitle">
+  <form method="dialog" class="sheet-head">
+    <h2 id="filtersTitle">Filters and order</h2>
+    <button class="close inline" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </form>
+  <div class="sheet-body" id="filtersBody"></div>
+</dialog>
+
+<!-- Add a wish game -->
+<dialog class="sheet" id="wishAdd" aria-labelledby="wishAddTitle">
+  <form method="dialog" class="sheet-head">
+    <h2 id="wishAddTitle">Add a game</h2>
+    <button class="close inline" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </form>
+  <div class="sheet-body" id="wishAddBody"></div>
+</dialog>
+
+<!-- Pick a game to play -->
+<dialog class="sheet" id="pick" aria-labelledby="pickTitle">
+  <form method="dialog" class="sheet-head">
+    <h2 id="pickTitle">What should we play?</h2>
+    <button class="close inline" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </form>
+  <div class="sheet-body" id="pickBody"></div>
+</dialog>
+
+<div id="toasts" popover="manual" aria-live="polite"></div>
+<div class="fatal" id="fatal" hidden></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

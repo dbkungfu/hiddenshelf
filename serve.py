@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""Hidden Shelf's small local web server:  python serve.py   then open http://localhost:8080
+(start.bat on Windows does this for you.)
+
+It serves the app's files, and it also answers the "Add a game" search: a web page is not allowed to
+ask BoardGameGeek or YouTube directly, so the page asks this server and the server asks them (the same
+helper reads a BoardGameGeek user's collection for "Add from a BoardGameGeek collection"). A plain
+web server (python -m http.server) or a hosted copy (GitHub Pages, Netlify) has no search; the app then
+falls back to typing the name yourself.
+
+localhost counts as a secure address, so the home-screen install, offline cache and
+folder linking all work. Press Ctrl+C to stop.
+
+By default only this PC can open it. To open it from a phone or tablet on the same home Wi-Fi:
+    python serve.py --lan          (or start-lan.bat)
+It then prints the address to type on the other device, such as http://192.168.1.23:8080. Browsers treat
+that address as not secure, so on the other device the shelf, search and Add work, but installing to the
+home screen and the offline cache do not. Anyone on the same network can reach it while it runs: use it at home.
+
+On an always-on home server (a small Linux box), run it as a service:
+    python3 serve.py 8080 --server
+which is --lan without opening a browser, and lets any device on the home network use Send to phone
+(on a PC, only the PC itself may send). tools/package_server.py builds a package with an install script.
+"""
+import functools, http.server, ipaddress, json, os, re, socket, socketserver, sys, time, threading, urllib.parse, webbrowser
+
+sys.dont_write_bytecode = True                           # no __pycache__ folder inside the app folder
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lookup   # BoardGameGeek / YouTube lookup used by the "Add a game" form
+
+ROOT = os.path.dirname(os.path.abspath(__file__))        # this file sits in the app folder
+ARGS = sys.argv[1:]
+SERVER = "--server" in ARGS                              # always-on home server: --lan, no browser, any home device may send
+LAN = SERVER or "--lan" in ARGS                          # also listen on the home network (off by default)
+PORT = next((int(a) for a in ARGS if a.isdigit()), 8080)
+# Server data folder (1.44.0): on a home server the shelf itself is kept here and every client syncs with it.
+# --data <folder> picks it; with --server it defaults to a "data" folder beside the app folder, so app updates never touch it.
+_di = ARGS.index("--data") if "--data" in ARGS else -1
+DATA = os.path.abspath(ARGS[_di + 1]) if 0 <= _di < len(ARGS) - 1 else (os.path.join(os.path.dirname(ROOT), "data") if SERVER else None)
+SYNC_PARTS = ("library", "covers", "gallery", "statuses", "media")
+SYNC_KEEP = 5                                            # earlier versions kept per part, as <part>.json.1 (newest) to .5
+_sync_lock = threading.Lock()
+
+
+def _sync_state():
+    try:
+        with open(os.path.join(DATA, "state.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {"parts": {}}
+
+
+def _write_atomic(path, data):
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+def sync_put(part, base, data):
+    """Store a new version of one part if the client had the latest one (base). Returns (ok, version)."""
+    with _sync_lock:
+        st = _sync_state()
+        cur = st["parts"].get(part, {}).get("ver", 0)
+        if base != cur:
+            return False, cur
+        path = os.path.join(DATA, part + ".json")
+        for i in range(SYNC_KEEP, 0, -1):                 # keep the last few versions in case a client sends something wrong
+            older = path if i == 1 else f"{path}.{i - 1}"
+            if os.path.exists(older):
+                os.replace(older, f"{path}.{i}")
+        _write_atomic(path, data)
+        st["parts"][part] = {"ver": cur + 1, "bytes": len(data), "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+        _write_atomic(os.path.join(DATA, "state.json"), json.dumps(st, indent=1).encode("utf-8"))
+        return True, cur + 1
+
+
+def lan_addresses():
+    """This PC's addresses on the local network (for the message that says what to type on a phone)."""
+    found = []
+    try:                                                 # the address the PC would use to go out (sends nothing)
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("10.255.255.255", 1))
+        found.append(s.getsockname()[0])
+        s.close()
+    except OSError:
+        pass
+    try:
+        found += socket.gethostbyname_ex(socket.gethostname())[2]
+    except OSError:
+        pass
+    return [a for i, a in enumerate(found) if a not in found[:i] and not a.startswith(("127.", "169.254."))]
+
+
+# YouTube channels whose how-to-play videos are listed first when a game is added
+PREFERRED_CHANNELS = ["Before You Play", "Watch It Played", "The Dice Tower", "Dice Tower Encore", "Totally Tabled",
+                      "Rolling Solo", "One Stop Co-op Shop", "Sir Thecos", "Table for One"]
+
+
+def preferred_channels():
+    return PREFERRED_CHANNELS
+
+
+# "Send to phone": the PC's own page hands over a backup zip, a phone on the home network fetches it.
+# Kept in memory only, for HANDOFF_TTL seconds, and only the PC itself (127.0.0.1) may hand one over.
+HANDOFF_TTL = 30 * 60
+HANDOFF_MAX = 400 * 1024 * 1024
+_handoff = {"data": None, "name": "", "at": 0.0}
+_handoff_lock = threading.Lock()
+
+
+def handoff_now():
+    with _handoff_lock:
+        if _handoff["data"] is not None and time.time() - _handoff["at"] > HANDOFF_TTL:
+            _handoff.update(data=None, name="", at=0.0)
+        return dict(_handoff)
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def _sync_post(self, u):
+        part = u.path.rsplit("/", 1)[-1]
+        if not DATA or part not in SYNC_PARTS:
+            return self._send(404, {"error": "unknown"})
+        if not self._may_send():
+            return self._send(403, {"error": "Only devices on the home network can change the shelf on the server."})
+        size = int(self.headers.get("Content-Length") or 0)
+        if size <= 0 or size > HANDOFF_MAX:
+            return self._send(413, {"error": "Too big to save on the server."})
+        data = self.rfile.read(size)
+        try:
+            head = json.loads(data[:2_000_000] if size < 2_000_000 else data)
+            assert isinstance(head, dict) and head.get("file_type")
+        except (ValueError, AssertionError):
+            return self._send(400, {"error": "That is not a shelf file."})
+        try:
+            base = int(urllib.parse.parse_qs(u.query).get("base", ["-1"])[0])
+        except ValueError:
+            base = -1
+        ok, ver = sync_put(part, base, data)
+        return self._send(200 if ok else 409, {"ver": ver})
+
+    def _from_this_pc(self):
+        return self.client_address[0] in ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+
+    def _may_send(self):
+        """Who may hand over a shelf for Send to phone: the PC itself, or on a home server any device on the home network."""
+        if self._from_this_pc():
+            return True
+        try:
+            return SERVER and ipaddress.ip_address(self.client_address[0]).is_private
+        except ValueError:
+            return False
+
+    def do_POST(self):
+        u = urllib.parse.urlparse(self.path)
+        if u.path.startswith("/api/sync/"):
+            return self._sync_post(u)
+        if u.path != "/api/handoff":
+            return self._send(404, {"error": "unknown"})
+        if not self._may_send():
+            return self._send(403, {"error": "Only the PC itself can send a shelf." if not SERVER else "Only devices on the home network can send a shelf."})
+        size = int(self.headers.get("Content-Length") or 0)
+        if size <= 0 or size > HANDOFF_MAX:
+            return self._send(413, {"error": "That backup is too big to send this way. Use Export everything instead."})
+        data = self.rfile.read(size)
+        name = re.sub(r"[^A-Za-z0-9_.-]", "_", urllib.parse.parse_qs(u.query).get("name", ["hidden-shelf.zip"])[0])[:80]
+        with _handoff_lock:
+            _handoff.update(data=data, name=name, at=time.time())
+        return self._send(200, {"ok": True, "bytes": len(data), "expires_in": HANDOFF_TTL})
+
+    def _send(self, code, body, ctype="application/json"):
+        data = body if isinstance(body, bytes) else json.dumps(body).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path)
+        if not u.path.startswith("/api/"):
+            return super().do_GET()
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+        try:
+            if u.path == "/api/ping":
+                return self._send(200, {"lookup": True, "send": self._may_send(), "server": SERVER})
+            if u.path == "/api/sync":                    # what the server holds, and the version of each part
+                if not DATA:
+                    return self._send(200, {"enabled": False})
+                return self._send(200, {"enabled": True, "parts": _sync_state()["parts"]})
+            if u.path.startswith("/api/sync/") and DATA:
+                part = u.path.rsplit("/", 1)[-1]
+                path = os.path.join(DATA, part + ".json")
+                if part not in SYNC_PARTS or not os.path.exists(path):
+                    return self._send(404, {"error": "Nothing stored for that yet."})
+                with _sync_lock:
+                    ver = _sync_state()["parts"].get(part, {}).get("ver", 0)
+                    with open(path, "rb") as f:
+                        data = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("X-Shelf-Version", str(ver))
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            if u.path == "/api/lan":                     # can a phone reach this helper, and at which addresses
+                return self._send(200, {"lan": LAN, "port": PORT, "addresses": lan_addresses() if LAN else [], "here": self._from_this_pc(), "server": SERVER})
+            if u.path == "/api/handoff/info":
+                h = handoff_now()
+                ready = h["data"] is not None
+                return self._send(200, {"ready": ready, "bytes": len(h["data"]) if ready else 0, "name": h["name"],
+                                        "age": round(time.time() - h["at"]) if ready else 0, "expires_in": round(HANDOFF_TTL - (time.time() - h["at"])) if ready else 0})
+            if u.path == "/api/handoff":
+                h = handoff_now()
+                if h["data"] is None:
+                    return self._send(404, {"error": "Nothing is waiting. On the PC, open the menu, Backup and sync, and choose Send to phone."})
+                self.send_response(200)
+                self.send_header("Content-Type", "application/zip")
+                self.send_header("Content-Length", str(len(h["data"])))
+                self.send_header("Content-Disposition", f'attachment; filename="{h["name"]}"')
+                self.end_headers()
+                self.wfile.write(h["data"])
+                return
+            if u.path == "/api/search":
+                return self._send(200, {"results": lookup.search_games(q.get("q", "").strip()[:120])})
+            if u.path == "/api/game":
+                return self._send(200, lookup.game_details(q.get("id", "")))
+            if u.path == "/api/videos":
+                return self._send(200, lookup.find_videos(q.get("q", "").strip()[:120], preferred_channels()))
+            if u.path == "/api/collection":
+                return self._send(200, lookup.collection_page(q.get("user", ""), q.get("page", 1)).encode("utf-8"), "text/html; charset=utf-8")
+            if u.path == "/api/image":
+                data, ctype = lookup.fetch_image(q.get("url", ""))
+                return self._send(200, data, ctype)
+            return self._send(404, {"error": "unknown"})
+        except Exception as e:                      # network trouble, site changed, bad input
+            return self._send(502, {"error": str(e)[:200]})
+
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map,
+                      ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
+                      ".webmanifest": "application/manifest+json", ".woff2": "font/woff2",
+                      ".svg": "image/svg+xml", ".webp": "image/webp"}
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
+    def log_message(self, fmt, *args):
+        pass
+
+
+class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+if __name__ == "__main__":
+    handler = functools.partial(Handler, directory=ROOT)
+    if DATA:
+        os.makedirs(DATA, exist_ok=True)                 # made the first time; the shelf on the server lives here
+    with Server(("0.0.0.0" if LAN else "127.0.0.1", PORT), handler) as httpd:
+        url = f"http://localhost:{PORT}"
+        if SERVER:                                       # a service: no browser to open, just say where it is
+            ips = lan_addresses()
+            print(f"Hidden Shelf server on port {PORT}: " + (", ".join(f"http://{ip}:{PORT}" for ip in ips) or "address not found (run: hostname -I)"), flush=True)
+            print(f"Shelf data folder: {DATA}", flush=True)
+            try:
+                httpd.serve_forever()
+            except KeyboardInterrupt:
+                print("Stopped.")
+            sys.exit(0)
+        print(f"Hidden Shelf is running at {url}  (Ctrl+C to stop)")
+        if LAN:
+            ips = lan_addresses()
+            print("\nOpen from a client (phone, tablet, another computer) on the same Wi-Fi:")
+            for ip in ips or ["(this PC's address could not be found; run ipconfig and use its IPv4 address)"]:
+                print(f"    http://{ip}:{PORT}" if ips else f"    {ip}")
+            print("If Windows asks, allow Python on Private networks. Anyone on this network can open it while it runs.")
+            print("On a client the shelf, search and Add work; home-screen install and offline use need https or localhost.")
+        threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            print("\nStopped.")

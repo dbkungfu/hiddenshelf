@@ -1,0 +1,3 @@
+# Hidden Shelf needs no third-party Python packages.
+# serve.py and lookup.py use only the Python standard library (Python 3.8 or newer),
+# so there is nothing to pip install. This file is here to say so.

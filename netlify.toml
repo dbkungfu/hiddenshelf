@@ -1,0 +1,21 @@
+# Deploy the app folder only. The ref and tools folders stay on your computer.
+[build]
+  publish = "."
+
+# Always check for a new service worker and keep the app files fresh.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+# Hide the site from search engines.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Referrer-Policy = "no-referrer"
