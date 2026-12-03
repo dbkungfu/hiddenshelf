@@ -31,10 +31,8 @@ export async function loadSample(onProgress = () => {}) {
   await importLibrary(lib, 'replace');
   onProgress('Adding the ratings…', 0.2);
   await status.importRecords((await get('statuses.json')).statuses, 'replace');          // every game Owned, with a rating of 3 to 5 stars
-  for (const [i, f] of ['covers', 'gallery'].entries()) {
-    onProgress(f === 'covers' ? 'Loading box covers…' : 'Loading photos…', 0.3 + i * 0.3);
-    await images.importPack(await get(`${f}.pack.json`));
-  }
+  onProgress('Loading box covers…', 0.4);
+  await images.importPack(await get('covers.pack.json'));       // covers only: the BGG photo on a game page is shown straight from BGG (1.46.2)
   onProgress('Done', 1);
   return { count: lib.index.games.length };
 }

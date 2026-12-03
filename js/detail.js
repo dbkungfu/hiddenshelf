@@ -1,5 +1,5 @@
 // Game detail view: opens from the carousel, loads the full record lazily.
-import { $, el, fill, ago, playersText, playersNum, playersNoun, fmtRange, ytId, todayISO, fmtDate, REDUCED, toast, fxOn } from './util.js';
+import { $, el, fill, ago, playersText, playersNum, playersNoun, fmtRange, ytId, todayISO, fmtDate, REDUCED, toast, fxOn, bggBadge } from './util.js';
 import * as images from './images.js';
 import * as status from './status.js';
 import { askCullReason } from './cullreasons.js';
@@ -553,7 +553,9 @@ function buildBody(g, c) {
         el('b', { text: other.title }), el('small', { text: s.similarity }), el('small', { text: s.difference?.other_game || '' }))))));
   }
 
-  overview.push(el('div', { class: 'btns' }, el('a', { class: 'btn ghost', href: `https://boardgamegeek.com/boardgame/${g.bgg}`, target: '_blank', rel: 'noopener noreferrer', text: 'Open on BoardGameGeek' })));
+  overview.push(el('div', { class: 'btns bgg-row' }, el('a', { class: 'btn ghost', href: `https://boardgamegeek.com/boardgame/${g.bgg}`, target: '_blank', rel: 'noopener noreferrer', text: 'Open on BoardGameGeek' }), bggBadge()));
+  // what comes from BGG and what does not (1.46.2): BGG's data is shown as it is; the notes are the shelf's own research
+  overview.push(el('p', { class: 'd-source' }, 'Name, year, players, play time, weight, categories, mechanisms and the description come from BoardGameGeek. The notes on this page (what makes it different, replay variety, language, playing alone, rules help, similar games) are Hidden Shelf\u2019s own research, not BoardGameGeek\u2019s.'));
 
   currentFull = c;
   mountTabs([
@@ -698,8 +700,9 @@ function buildStub(g) {
             : i
             ? 'Rules help, solo notes and common mistakes arrive when the game is added to the game data. Until then you can add your own photos and YouTube links, and change the cover.'
             : 'This game has no profile, rules help or videos yet. They arrive the next time the game data is rebuilt. Until then you can add your own photos and YouTube links, and change the cover.' }),
-          el('div', { class: 'btns', style: 'margin-top:14px' },
+          el('div', { class: 'btns bgg-row', style: 'margin-top:14px' },
             el('a', { class: 'btn ghost', href: bggUrl, target: '_blank', rel: 'noopener noreferrer', text: g.bgg ? 'Open on BoardGameGeek' : 'Find on BoardGameGeek' }),
+            i ? bggBadge() : null,
             el('a', { class: 'btn ghost', href: ytUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Find how-to-play videos' }))),
         isSimple() ? null : el('div', { class: 'btns' }, el('button', { class: 'btn ghost', type: 'button', text: 'Remove from my list', onclick: async () => {
           if (!confirm(`Remove ${g.title} from your list?`)) return;

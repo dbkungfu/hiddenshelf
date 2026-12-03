@@ -1,4 +1,4 @@
-import { $, $$, el, fill, norm, clamp, debounce, toast, ago, playersText, playersNum, playersNoun, fmtRange, fmtBytes, fmtDate, fmtDateTime, cmpVer, checkCompat, todayISO, fxOn, setFx, REDUCED, WEIGHT_BANDS } from './util.js';
+import { $, $$, el, fill, norm, clamp, debounce, toast, bggBadge, ago, playersText, playersNum, playersNoun, fmtRange, fmtBytes, fmtDate, fmtDateTime, cmpVer, checkCompat, todayISO, fxOn, setFx, REDUCED, WEIGHT_BANDS } from './util.js';
 import { soundOn, setSound, sfx } from './sfx.js';
 import { confetti } from './fx.js';
 import { APP_VERSION, APP_BUILD_DATE, SCHEMA_VERSION } from './version.js';
@@ -796,7 +796,8 @@ async function openWishAdd() {
   const form = el('form', { class: 'wishform' },
     el('div', { class: 'field' }, el('label', { for: 'w_q', text: 'Game name or BoardGameGeek link' }), el('div', { class: 'row-inline' }, q, go)),
     as.node, noteField, msg, results,
-    el('div', { class: 'btns wish-more' }, el('button', { class: 'btn ghost', type: 'button', text: 'Add from a BoardGameGeek collection…', onclick: addFromCollection })));
+    el('div', { class: 'btns wish-more' }, el('button', { class: 'btn ghost', type: 'button', text: 'Add from a BoardGameGeek collection…', onclick: addFromCollection })),
+    el('div', { class: 'bgg-row', style: 'margin-top:12px' }, bggBadge(), el('small', { class: 'quiet-note', text: 'Game details, covers and photos come from BoardGameGeek.' })));
   // results appear as you type (from 3 letters on, after a short pause); the button and Enter still search straight away
   q.addEventListener('input', () => {
     clearTimeout(timer);
@@ -1259,6 +1260,7 @@ async function renderSettings(animate = false) {
       updNote),
     el('section', { class: 'sec credit' },
       el('h3', { text: 'Made by' }),
+      el('div', { class: 'bgg-row', style: 'margin-bottom:10px' }, bggBadge(), el('small', { class: 'quiet-note', text: 'Game information comes from BoardGameGeek.' })),
       el('p', {}, 'Designed by dbkungfu: ', el('a', { href: 'https://boardgamegeek.com/profile/dbkungfu', target: '_blank', rel: 'noopener noreferrer', text: 'boardgamegeek.com/profile/dbkungfu' })),
       el('p', {}, 'Check out more board game projects on my GitHub: ', el('a', { href: 'https://github.com/dbkungfu/', target: '_blank', rel: 'noopener noreferrer', text: 'github.com/dbkungfu' }))),
     el('section', { class: 'sec legal' },

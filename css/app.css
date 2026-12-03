@@ -1450,3 +1450,14 @@ html[data-mode='advanced'] .modebtn .ic { color: var(--glow1); }
 .handoff-qr svg, .handoff-qr svg * { stroke: none !important; }
 .handoff-qr svg path { fill: #000 !important; }
 .handoff-qr svg rect { fill: #fff !important; }
+
+/* where the game page's information comes from (1.46.2) */
+.d-source { margin: 10px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--smoke); max-width: 70ch; }
+
+/* "Powered by BGG" (1.46.2): BGG's logo, unchanged, on a light chip so its dark text is legible on dark backgrounds */
+.bgg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.bgg-badge { display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 8px; background: #f3efe7; line-height: 0; }
+.bgg-badge img { width: 150px; height: auto; display: block; }
+.bgg-badge:focus-visible { outline: 2px solid var(--glow1); outline-offset: 2px; }
+.detail-card .bgg-badge { background: transparent; padding: 4px 0; }
+.quiet-note { color: var(--smoke); font-size: 12.5px; }
