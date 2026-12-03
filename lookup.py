@@ -141,6 +141,9 @@ def _yt_search(q):
                     "id": v["videoId"],
                     "title": "".join(r.get("text", "") for r in v.get("title", {}).get("runs", [])),
                     "channel": "".join(r.get("text", "") for r in v.get("ownerText", {}).get("runs", [])),
+                    # the channel's @handle (e.g. "@shutupandsitdown"), which never changes, unlike its display name
+                    "handle": next((r.get("navigationEndpoint", {}).get("browseEndpoint", {}).get("canonicalBaseUrl", "").lstrip("/").lower()
+                                    for r in v.get("ownerText", {}).get("runs", []) if r.get("navigationEndpoint")), ""),
                     "length": v.get("lengthText", {}).get("simpleText", ""),
                 })
             for x in o.values():
@@ -178,8 +181,8 @@ def find_videos(name, preferred=()):
         s = 0
         if "expansion" in t and "expansion" not in full:
             s -= 4                                 # about an add-on, not the game itself
-        if v["channel"].lower() in pref:
-            s += 4
+        if v["channel"].lower() in pref or (v.get("handle") and v["handle"] in pref):
+            s += 4                                 # a preferred channel, by display name or by @handle
         if kind == "howto":
             if re.search(r"how to play|learn to play|rules|tutorial|teach", t):
                 s += 3

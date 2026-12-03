@@ -95,8 +95,11 @@ def lan_addresses():
 
 
 # YouTube channels whose how-to-play videos are listed first when a game is added
+# By display name, or by @handle (the part after youtube.com/, which never changes)
 PREFERRED_CHANNELS = ["Before You Play", "Watch It Played", "The Dice Tower", "Dice Tower Encore", "Totally Tabled",
-                      "Rolling Solo", "One Stop Co-op Shop", "Sir Thecos", "Table for One"]
+                      "Rolling Solo", "One Stop Co-op Shop", "Sir Thecos", "Table for One",
+                      "@shutupandsitdown", "@3MBG", "@CardboardEast", "@kovray", "@MeepleUniversity",
+                      "@MeetMeAtTheTable", "@NoRollsBarred"]
 
 
 def preferred_channels():
