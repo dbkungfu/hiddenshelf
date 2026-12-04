@@ -406,11 +406,28 @@ function renderVideos(g) {
     } catch (err) { msg.textContent = err.message; } finally { btn.disabled = false; }
   });
   setTabCount('videos', items.length);
+  // "Find videos again" (1.46.5): ask the helper for this game's best how-to and review videos now, and add the ones
+  // not listed yet. Nothing is removed, and videos you removed or hid before do not come back.
+  const again = !isSimple() && deps?.lookupOn?.() ? el('button', { class: 'btn ghost small', type: 'button', text: 'Find videos again' }) : null;
+  if (again) again.onclick = async () => {
+    again.disabled = true; again.textContent = 'Searching YouTube…'; msg.textContent = '';
+    try {
+      const r = await deps.findVideos(g.title);
+      const have = new Set([...(currentFull.videos || []).map((v) => ytId(v.url)), ...media.videos(g.id).map((v) => v.id)]);
+      let n = 0;
+      for (const x of [...(r.howto || []), ...(r.review || [])]) {
+        if (have.has(x.id) || media.videoRemoved(g.id, x.id) || media.isHidden(g.id, `v:${x.id}`)) continue;
+        try { await media.addVideo(g.id, `https://www.youtube.com/watch?v=${x.id}`, { title: x.title, channel: x.channel }); n++; } catch { /* already there */ }
+      }
+      toast(n ? `Added ${n} video${n > 1 ? 's' : ''}` : 'No new videos found: the best matches are already here.', 4000);
+    } catch (err) { msg.textContent = `Could not search YouTube: ${err.message || 'unknown error'}`; }
+    finally { again.disabled = false; again.textContent = 'Find videos again'; }
+  };
   fill(sec, el('h3', { text: 'Videos' }),
     items.length
       ? el('div', { class: 'videos' }, items.map((it) => el('div', { class: 'vitem' }, videoCard(it.v), isSimple() ? null : removeBtn('Remove this video', it.remove))))
       : el('p', { class: 'quiet', text: 'No videos yet.' }),
-    isSimple() ? null : form, isSimple() ? null : msg);
+    isSimple() ? null : form, again ? el('div', { class: 'btns', style: 'margin-top:8px' }, again) : null, isSimple() ? null : msg);
 }
 
 media.onChange((game) => {

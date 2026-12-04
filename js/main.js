@@ -928,6 +928,8 @@ const detailDeps = {
   },
   onClosed() { if (S.dirty) applyFilter(); },
   onRemoved() { detail.closeDetail({}); },
+  lookupOn: () => lookupOn,                                        // is the helper (BGG and YouTube lookup) running
+  findVideos: async (name) => (await apiGet(`videos?q=${encodeURIComponent(name)}`)).json(),
 };
 function openCurrent() {
   const g = S.list[cf.index];

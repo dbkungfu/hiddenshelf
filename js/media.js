@@ -203,6 +203,9 @@ export async function lookupYouTube(url) {
   } catch { return null; }
 }
 
+/** True if you removed this YouTube video from this game before (so "Find videos again" does not bring it back). */
+export const videoRemoved = (game, id) => !!recs.get(`video:${game}:${id}`)?.deleted;
+
 export async function addVideo(game, url, { title = '', channel = '' } = {}) {
   assertEditable();
   const id = ytId(url);

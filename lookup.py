@@ -174,6 +174,9 @@ def find_videos(name, preferred=()):
     full = _words(name)
     key = [w for w in full if w not in ("the", "a", "an", "of", "and")][:3]   # title words a video must contain
 
+    def is_pref(v):
+        return v["channel"].lower() in pref or bool(v.get("handle") and v["handle"] in pref)
+
     def score(v, kind):
         t = " ".join(_words(v["title"]))
         if not all(w in t.split() for w in key):
@@ -181,10 +184,11 @@ def find_videos(name, preferred=()):
         s = 0
         if "expansion" in t and "expansion" not in full:
             s -= 4                                 # about an add-on, not the game itself
-        if v["channel"].lower() in pref or (v.get("handle") and v["handle"] in pref):
+        if is_pref(v):
             s += 4                                 # a preferred channel, by display name or by @handle
         if kind == "howto":
-            if re.search(r"how to play|learn to play|rules|tutorial|teach", t):
+            # rules explainers that never say "how to play", e.g. 3 Minute Board Games: "X in about 3 minutes"
+            if re.search(r"how to play|learn to play|rules|tutorial|teach|in (about )?\d+ minutes|explained", t):
                 s += 3
             if re.search(r"review|unboxing|top \d|playthrough|let s play", t):
                 s -= 2
@@ -207,8 +211,9 @@ def find_videos(name, preferred=()):
         except Exception:
             vids = []
         seen, ranked = set(), []
+        taken = {x["id"] for x in res.get("howto", [])}    # a video picked as how-to is not picked again as a review
         for v in vids:
-            if v["id"] in seen:
+            if v["id"] in seen or v["id"] in taken:
                 continue
             seen.add(v["id"])
             sc = score(v, kind)
@@ -221,7 +226,12 @@ def find_videos(name, preferred=()):
                 continue
             channels.add(v["channel"])
             picked.append(dict(v, kind=kind))
-        res[kind] = picked[:2 if kind == "howto" else 1]
+        # Every matching video from a preferred channel is kept (up to 6 how-to and 4 reviews, best first: at most 10
+        # a search, 1.46.7); other channels only fill up to 2 how-to and 1 review when the preferred ones are fewer.
+        cap, base = (6, 2) if kind == "howto" else (4, 1)
+        fav = [v for v in picked if is_pref(v)][:cap]
+        rest = [v for v in picked if not is_pref(v)][:max(0, base - len(fav))]
+        res[kind] = sorted(fav + rest, key=picked.index)
     return res
 
 
