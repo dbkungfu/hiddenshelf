@@ -1463,7 +1463,7 @@ html[data-mode='advanced'] .modebtn .ic { color: var(--glow1); }
 .quiet-note { color: var(--smoke); font-size: 12.5px; }
 
 /* ---- header and filter row tidy-up (1.47.0) ---- */
-.tools #fxBtn, .tools #fsBtn, .tools #soundBtn { display: none !important; }   /* in the Display menu now */
+.tools #fxBtn, .tools #fsBtn { display: none !important; }   /* in the Display menu now; sound keeps its own button too (1.48.3) */
 .tabpick { display: none; align-items: center; gap: 8px; flex: 0 0 auto; padding: 8px 12px; border-radius: 999px; cursor: pointer;
   background: var(--chalk); color: var(--ink); border: 0; font: 600 14px/1 var(--font-ui); }
 .tabpick .ic { width: 17px; height: 17px; }
