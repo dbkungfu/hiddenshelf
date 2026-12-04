@@ -35,6 +35,19 @@ export function cmpVer(a, b) {
 
 export const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 /** "3 weeks ago", "14 months ago": how long since an ISO date. */
+/** How long ago a video came out: "5 hours ago", "10 days ago", "3 months ago", "2 years ago" (1.49.0). */
+export function since(iso, now = Date.now()) {
+  const t = Date.parse(iso);
+  if (!t) return '';
+  const h = Math.max(0, (now - t) / 36e5), d = h / 24;
+  const n = (v, u) => `${v} ${u}${v === 1 ? '' : 's'} ago`;
+  if (h < 1) return 'just now';
+  if (h < 24) return n(Math.floor(h), 'hour');
+  if (d < 30) return n(Math.floor(d), 'day');
+  if (d < 365) return n(Math.max(1, Math.floor(d / 30.44)), 'month');
+  return n(Math.floor(d / 365.25), 'year');
+}
+
 export function ago(iso, now = Date.now()) {
   const t = Date.parse(iso);
   if (!t) return '';

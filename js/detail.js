@@ -1,5 +1,5 @@
 // Game detail view: opens from the carousel, loads the full record lazily.
-import { $, el, fill, ago, playersText, playersNum, playersNoun, fmtRange, ytId, todayISO, fmtDate, REDUCED, toast, fxOn, bggBadge } from './util.js';
+import { $, el, fill, ago, since, playersText, playersNum, playersNoun, fmtRange, ytId, todayISO, fmtDate, REDUCED, toast, fxOn, bggBadge } from './util.js';
 import * as images from './images.js';
 import * as status from './status.js';
 import { askCullReason } from './cullreasons.js';
@@ -51,7 +51,8 @@ function section(title, ...kids) { return el('section', { class: 'd-section' }, 
 
 function videoCard(v) {
   const id = ytId(v.url);
-  const meta = [el('span', { class: 'vt', text: v.title }), el('span', { class: 'vc' }, v.preferred_channel ? el('span', { class: 'star', 'aria-hidden': 'true', text: '★ ' }) : null, [v.channel, v.type].filter(Boolean).join(', '))];
+  const meta = [el('span', { class: 'vt', text: v.title }), el('span', { class: 'vc' }, v.preferred_channel ? el('span', { class: 'star', 'aria-hidden': 'true', text: '★ ' }) : null, [v.channel, v.type].filter(Boolean).join(', '),
+    v.published ? el('span', { class: 'vage', title: `About ${since(v.published)} (YouTube rounds this)`, text: ` · ${since(v.published)}` }) : null)];
   if (!id) return el('a', { class: 'video', href: v.url, target: '_blank', rel: 'noopener noreferrer' }, el('div', { class: 'thumb-v' }), meta);
   const b = el('button', { class: 'video', type: 'button', 'aria-label': `Play ${v.title}` },
     el('div', { class: 'thumb-v' },
@@ -382,7 +383,7 @@ function renderVideos(g) {
   }
   for (const rec of media.videos(g.id)) {
     items.push({
-      v: { url: rec.url, title: rec.title, channel: rec.channel, type: 'Added by you', preferred_channel: false },
+      v: { url: rec.url, title: rec.title, channel: rec.channel, type: 'Added by you', preferred_channel: false, published: rec.published },
       remove: async () => { const undo = await media.removeVideo(rec); toast('Video removed', 7000, { label: 'Undo', fn: undo }); },
     });
   }
@@ -405,6 +406,7 @@ function renderVideos(g) {
       toast('Video added');
     } catch (err) { msg.textContent = err.message; } finally { btn.disabled = false; }
   });
+  items.sort((x, y) => byNewest(x.v, y.v));                       // newest first (1.49.1)
   setTabCount('videos', items.length);
   // "Find videos again" (1.46.5): ask the helper for this game's best how-to and review videos now, and add the ones
   // not listed yet. Nothing is removed; videos you removed before may come back (1.48.4).
@@ -417,8 +419,10 @@ function renderVideos(g) {
       const existing = [...(currentFull.videos || []).filter((v) => !media.isHidden(g.id, `v:${ytId(v.url) || v.url}`)).map((v) => ({ id: ytId(v.url), channel: v.channel })),
         ...media.videos(g.id).map((v) => ({ id: v.id, channel: v.channel }))];
       let n = 0;
-      for (const x of media.pickNewVideos(g.id, existing, [...(r.howto || []), ...(r.review || [])])) {
-        try { await media.addVideo(g.id, `https://www.youtube.com/watch?v=${x.id}`, { title: x.title, channel: x.channel }); n++; } catch { /* already there */ }
+      const found = [...(r.howto || []), ...(r.review || [])];
+      for (const x of found) if (x.published_at) await media.notePublished(g.id, x.id, x.published_at);   // dates for videos already here
+      for (const x of media.pickNewVideos(g.id, existing, found)) {
+        try { await media.addVideo(g.id, `https://www.youtube.com/watch?v=${x.id}`, { title: x.title, channel: x.channel, published: x.published_at }); n++; } catch { /* already there */ }
       }
       toast(n ? `Added ${n} video${n > 1 ? 's' : ''}` : `No new videos to add: they are already here, the game has ${media.VIDEO_LIMIT} or more and the rest come from channels it already has, or your channels have not covered it.`, 5000);
     } catch (err) { msg.textContent = `Could not search YouTube: ${err.message || 'unknown error'}`; }
@@ -646,6 +650,9 @@ const bggPage = (g, part = '') => `https://boardgamegeek.com/boardgame/${g.bgg}/
 // a video that teaches the game; "in about 3 minutes" explainers count too (3 Minute Board Games), playthroughs and reviews do not
 const HOWTO_TITLE = /how to play|how-to-play|learn to play|rules|tutorial|teach|in (about )?\d+ minutes|explained/i;
 
+/** Newest first by publish date; videos without a date keep their order after the dated ones (1.49.1). */
+const byNewest = (a, b) => (Date.parse(b.published) || 0) - (Date.parse(a.published) || 0);
+
 /** Is this video on the How to play tab: your choice if you made one (1.48.0), otherwise by its title. */
 function isHowTo(g, v) {
   const c = media.howtoChoice(g.id, ytId(v.url) || v.url);
@@ -669,11 +676,11 @@ function howToVideos(g) {
     seen.add(id || v.url); out.push(v);
   }
   for (const r of media.videos(g.id)) {
-    const v = { url: r.url, title: r.title, channel: r.channel, type: '', preferred_channel: false };
+    const v = { url: r.url, title: r.title, channel: r.channel, type: '', preferred_channel: false, published: r.published };
     if (!isHowTo(g, v) || seen.has(r.id)) continue;
     seen.add(r.id); out.push(v);
   }
-  return out;
+  return out.sort(byNewest);
 }
 /** The how-to videos on the How to play tab: all of them, no limit; kept in step when videos are added or removed. */
 function renderHowVideos(g) {

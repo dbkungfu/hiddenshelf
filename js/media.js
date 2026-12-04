@@ -216,6 +216,16 @@ export async function lookupYouTube(url) {
   } catch { return null; }
 }
 
+/** Give a video already on a game its (estimated) publish date when a search finds it again and it has none yet. */
+export async function notePublished(game, id, published) {
+  const key = `video:${game}:${id}`, rec = recs.get(key);
+  if (!published || !rec || rec.deleted || rec.published) return;
+  const next = { ...rec, published, updated_at: nowISO() };
+  recs.set(key, next);
+  await store.put('media', key, next);
+  emit(game);
+}
+
 export const VIDEO_LIMIT = 15;
 /** Which found videos to add to a game (1.48.2): skip ones it shows now; add while the game has fewer than VIDEO_LIMIT
  *  videos; past that, still add one from any channel the game has no video from yet. Videos you removed or hid before
@@ -238,7 +248,7 @@ export function pickNewVideos(game, existing, found) {
 /** True if you removed this YouTube video from this game before (no longer used to block it since 1.48.4). */
 export const videoRemoved = (game, id) => !!recs.get(`video:${game}:${id}`)?.deleted;
 
-export async function addVideo(game, url, { title = '', channel = '' } = {}) {
+export async function addVideo(game, url, { title = '', channel = '', published = '' } = {}) {
   assertEditable();
   const id = ytId(url);
   if (!id) throw new Error('That does not look like a YouTube link. Copy the address from the video’s Share button.');
@@ -248,6 +258,7 @@ export async function addVideo(game, url, { title = '', channel = '' } = {}) {
   const rec = {
     key, kind: 'video', game, id, url: `https://www.youtube.com/watch?v=${id}`,
     title: title || 'YouTube video', channel: channel || '', added_at: nowISO(), updated_at: nowISO(),
+    ...(published ? { published } : {}),                           // estimated publish date from YouTube (1.49.0, file format 1.13)
   };
   recs.set(key, rec);
   await store.put('media', key, rec);

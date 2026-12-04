@@ -145,6 +145,8 @@ def _yt_search(q):
                     "handle": next((r.get("navigationEndpoint", {}).get("browseEndpoint", {}).get("canonicalBaseUrl", "").lstrip("/").lower()
                                     for r in v.get("ownerText", {}).get("runs", []) if r.get("navigationEndpoint")), ""),
                     "length": v.get("lengthText", {}).get("simpleText", ""),
+                    # YouTube says "3 months ago" (or "Streamed 2 years ago"); kept as an estimated date (1.49.0)
+                    "published_at": _published_iso(v.get("publishedTimeText", {}).get("simpleText", "")),
                 })
             for x in o.values():
                 walk(x)
@@ -153,6 +155,26 @@ def _yt_search(q):
                 walk(x)
     walk(json.loads(m.group(1)))
     return out
+
+
+_AGE_DAYS = {"second": 1 / 86400, "minute": 1 / 1440, "hour": 1 / 24, "day": 1, "week": 7, "month": 30.44, "year": 365.25}
+
+
+# YouTube writes the age long ("3 years ago") or short ("3y ago", "2mo ago"), depending on region and its own tests
+_AGE_UNIT = [(r"mo|mos|months?", "month"), (r"y|yrs?|years?", "year"), (r"w|wks?|weeks?", "week"), (r"d|days?", "day"),
+             (r"h|hrs?|hours?", "hour"), (r"m|mins?|minutes?", "minute"), (r"s|secs?|seconds?", "second")]
+
+
+def _published_iso(text):
+    """'3 months ago' or '3mo ago' -> an estimated ISO date-time (UTC), or '' if YouTube gave no age. Rounded like YouTube's own."""
+    m = re.search(r"(\d+)\s*([a-z]+)\s+ago", (text or "").lower())
+    if not m:
+        return ""
+    unit = next((u for pat, u in _AGE_UNIT if re.fullmatch(pat, m.group(2))), None)
+    if not unit:
+        return ""
+    when = time.time() - int(m.group(1)) * _AGE_DAYS[unit] * 86400
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(when))
 
 
 def _secs(t):

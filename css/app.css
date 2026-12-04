@@ -1492,3 +1492,6 @@ html[data-mode='advanced'] .modebtn .ic { color: var(--glow1); }
   color: var(--smoke); font: 600 12px/1.2 var(--font-ui); cursor: pointer; }
 .vitem .howto-tog[aria-pressed='true'] { color: var(--ink); background: rgba(233, 180, 76, 0.35); border-color: rgba(233, 180, 76, 0.6); }
 .vitem .howto-tog:hover { border-color: var(--smoke); }
+
+/* how long ago a video came out (1.49.0) */
+.vc .vage { opacity: 0.85; white-space: nowrap; }

@@ -743,7 +743,7 @@ async function fetchExtras(id, d) {
     apiGet(`videos?q=${encodeURIComponent(d.name)}`).then((r) => r.json()).then(async (v) => {
       let n = 0;
       for (const x of media.pickNewVideos(id, [], [...(v.howto || []), ...(v.review || [])])) {   // up to 15, plus new channels
-        try { await media.addVideo(id, `https://www.youtube.com/watch?v=${x.id}`, { title: x.title, channel: x.channel }); n++; } catch { /* already there */ }
+        try { await media.addVideo(id, `https://www.youtube.com/watch?v=${x.id}`, { title: x.title, channel: x.channel, published: x.published_at }); n++; } catch { /* already there */ }
       }
       if (n) got.push(`${n} video${n > 1 ? 's' : ''}`);
     }),
