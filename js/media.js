@@ -217,8 +217,9 @@ export async function lookupYouTube(url) {
 }
 
 export const VIDEO_LIMIT = 15;
-/** Which found videos to add to a game (1.48.2): skip ones it has, you removed or hid; add while the game has fewer
- *  than VIDEO_LIMIT videos; past that, still add one from any channel the game has no video from yet.
+/** Which found videos to add to a game (1.48.2): skip ones it shows now; add while the game has fewer than VIDEO_LIMIT
+ *  videos; past that, still add one from any channel the game has no video from yet. Videos you removed or hid before
+ *  can be found again (1.48.4, the owner's choice): removing is not a block list.
  *  existing: [{ id, channel }] of the videos the game shows now; found: [{ id, title, channel }] best first. */
 export function pickNewVideos(game, existing, found) {
   const have = new Set(existing.map((v) => v.id));
@@ -226,7 +227,7 @@ export function pickNewVideos(game, existing, found) {
   let count = existing.length;
   const out = [];
   for (const v of found) {
-    if (have.has(v.id) || videoRemoved(game, v.id) || isHidden(game, `v:${v.id}`)) continue;
+    if (have.has(v.id)) continue;
     const ch = (v.channel || '').toLowerCase();
     if (count >= VIDEO_LIMIT && chans.has(ch)) continue;           // full, and this channel is already here
     out.push(v); have.add(v.id); chans.add(ch); count++;
@@ -234,7 +235,7 @@ export function pickNewVideos(game, existing, found) {
   return out;
 }
 
-/** True if you removed this YouTube video from this game before (so "Find videos again" does not bring it back). */
+/** True if you removed this YouTube video from this game before (no longer used to block it since 1.48.4). */
 export const videoRemoved = (game, id) => !!recs.get(`video:${game}:${id}`)?.deleted;
 
 export async function addVideo(game, url, { title = '', channel = '' } = {}) {

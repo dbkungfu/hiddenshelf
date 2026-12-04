@@ -378,7 +378,7 @@ function renderVideos(g) {
     const yid = ytId(v.url);
     const hk = `v:${yid || v.url}`;
     if (media.isHidden(g.id, hk)) continue;
-    items.push({ v, remove: async () => { if (confirm('Hide this video for good? It will not come back.')) { await media.hideBuiltIn(g.id, hk); toast('Video hidden'); } } });
+    items.push({ v, remove: async () => { if (confirm('Remove this video? Find videos again may bring it back later.')) { await media.hideBuiltIn(g.id, hk); toast('Video removed'); } } });
   }
   for (const rec of media.videos(g.id)) {
     items.push({
@@ -407,7 +407,7 @@ function renderVideos(g) {
   });
   setTabCount('videos', items.length);
   // "Find videos again" (1.46.5): ask the helper for this game's best how-to and review videos now, and add the ones
-  // not listed yet. Nothing is removed, and videos you removed or hid before do not come back.
+  // not listed yet. Nothing is removed; videos you removed before may come back (1.48.4).
   const again = !isSimple() && deps?.lookupOn?.() ? el('button', { class: 'btn ghost small', type: 'button', text: 'Find videos again' }) : null;
   if (again) again.onclick = async () => {
     again.disabled = true; again.textContent = 'Searching YouTube…'; msg.textContent = '';
