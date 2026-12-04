@@ -81,6 +81,7 @@ The script copies the app to `/opt/hidden-shelf`, runs it as the service `hidden
 - **Sync:** changes go up within seconds; other devices pick them up when opened, or every 30 seconds while on screen. Where two devices changed the same game, the newest change wins. Changes made while the server is unreachable go up when it is back.
 - **Your data:** `/opt/hidden-shelf/data`. Updates never touch it, and the server keeps the last 5 versions of each data file.
 - **Update:** `git pull`, then run `sudo bash install-linux.sh` again.
+- **YouTube channels:** the videos picked for a game come only from the channels listed in `channels.json` (by @handle). Edit that file to add or remove channels; the helper notices the change by itself.
 - **Check on it:** `systemctl status hidden-shelf` and `journalctl -u hidden-shelf`.
 - **Remove it:** `sudo bash install-linux.sh --uninstall` (keeps your shelf data; add `--purge` to delete that too).
 

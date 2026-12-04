@@ -519,6 +519,47 @@ function renderTabs() {
     b.setAttribute('aria-pressed', String(t === S.tab));
     b.querySelector('.n').textContent = counts[t];
   }
+  // the same five as one button where the row is too narrow for them (1.47.0)
+  const cur = $(`#tabs button[data-tab="${S.tab}"]`);
+  if (cur) fill($('#tabPick'), cur.querySelector('svg').cloneNode(true), el('span', { text: cur.dataset.tip }), el('span', { class: 'n', text: String(counts[S.tab]) }), sortChevron());
+}
+$('#tabPick').addEventListener('click', (e) => openPop(e.currentTarget, 'Shelf', $$('#tabs button').map((b) => ({
+  text: `${b.dataset.tip}  ${b.querySelector('.n').textContent}`, checked: b.dataset.tab === S.tab, onpick: () => b.click(),
+}))));
+
+// ---- small drop-down menus under a button (time, weight, rating, shelf tabs, display); same look as the sort menu ----
+let popMenu = null, popBtn = null;
+function closePop() {
+  if (!popMenu) return;
+  popMenu.remove(); popMenu = null;
+  document.removeEventListener('pointerdown', onPopAway, true);
+  document.removeEventListener('keydown', onPopKey, true);
+}
+const onPopAway = (e) => { if (popMenu && !popMenu.contains(e.target) && !popBtn?.contains(e.target)) closePop(); };
+function onPopKey(e) {
+  if (!popMenu) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); const b = popBtn; closePop(); b?.focus(); return; }
+  const items = [...popMenu.querySelectorAll('button')];
+  const at = items.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown') { e.preventDefault(); items[(at + 1) % items.length].focus(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); items[(at - 1 + items.length) % items.length].focus(); }
+}
+/** items: [{ text, checked, onpick, role }]. A second tap on the same button closes it. */
+function openPop(btn, label, items) {
+  const again = popMenu && popBtn === btn;
+  closePop(); closeSortMenu();
+  if (again) return;
+  popBtn = btn;
+  popMenu = el('div', { class: 'sortmenu', role: 'menu', 'aria-label': label },
+    items.map((it) => el('button', { type: 'button', role: it.role || 'menuitemradio', 'aria-checked': String(!!it.checked), text: it.text,
+      onclick: () => { closePop(); it.onpick(); } })));
+  document.body.append(popMenu);
+  const r = btn.getBoundingClientRect();
+  popMenu.style.left = `${clamp(r.left, 8, innerWidth - popMenu.offsetWidth - 8)}px`;
+  popMenu.style.top = `${r.bottom + 6}px`;
+  (popMenu.querySelector('[aria-checked="true"]') || popMenu.querySelector('button')).focus();
+  document.addEventListener('pointerdown', onPopAway, true);
+  document.addEventListener('keydown', onPopKey, true);
 }
 
 function bars(n) {
@@ -538,44 +579,55 @@ function tonightBar() {
     el('button', { type: 'button', class: 'sb', 'aria-label': 'Fewer players', disabled: !pv, onclick: () => setAdv('players', pv > 1 ? String(pv - 1) : '') }, '−'),
     el('output', { class: 'sv', 'aria-live': 'polite', text: pv ? String(pv) : 'Any' }),
     el('button', { type: 'button', class: 'sb', 'aria-label': 'More players', disabled: pv >= 10, onclick: () => setAdv('players', String(pv ? pv + 1 : 2)) }, '+'));
-  const times = [[15, '15′', 'Up to 15 minutes'], [30, '30′', 'Up to 30 minutes'], [60, '1h', 'Up to 1 hour'], [120, '2h', 'Up to 2 hours']];
-  const timeG = el('div', { class: 'tg', role: 'group', 'aria-label': 'Time available' },
-    icon('clock'),
-    ...times.map(([m, t, tip]) => el('button', {
-      type: 'button', 'aria-pressed': String(String(m) === String(a.minutes)), 'aria-label': tip, 'data-tip': tip,
-      onclick: () => setAdv('minutes', String(m) === String(S.adv.minutes) ? '' : String(m)),
-    }, t)));
-  const bands = [['light', 'Light', 1], ['medium', 'Medium', 2], ['heavy', 'Heavy', 3]];
-  const weightG = el('div', { class: 'tg', role: 'group', 'aria-label': 'Game weight' },
-    icon('heavy'),
-    ...bands.map(([b, l, n]) => el('button', {
-      type: 'button', 'aria-pressed': String(a.band === b), 'aria-label': `${l} weight`, 'data-tip': `${l} weight`,
-      onclick: () => setAdv('band', S.adv.band === b ? '' : b),
-    }, bars(n), el('span', { class: 'lab', text: l }))));
-  const rates = [['5', '5★', 'Rated 5 stars'], ['4', '4★+', 'Rated 4 stars or more'], ['3', '3★+', 'Rated 3 stars or more'], ['none', 'Unrated', 'Not rated yet']];
-  const rateG = el('div', { class: 'tg', role: 'group', 'aria-label': 'Your rating' },
-    icon('star'),
-    ...rates.map(([v, t, tip]) => el('button', {
-      type: 'button', 'aria-pressed': String(a.rating === v), 'aria-label': tip, 'data-tip': tip,
-      onclick: () => setAdv('rating', S.adv.rating === v ? '' : v),
-    }, t)));
+  // Time, weight and rating: one button each, showing the choice; a tap opens the choices (1.47.0, was a row of buttons each)
+  const pill = (ic, name, key, opts) => {
+    const cur = opts.find(([v]) => String(v) === String(a[key]));
+    return el('button', {
+      type: 'button', class: 'chip pill', 'aria-haspopup': 'menu', 'aria-pressed': String(!!cur), 'data-tip': name,
+      'aria-label': `${name}: ${cur ? cur[2] : 'any'}. Change`,
+      onclick: (e) => openPop(e.currentTarget, name, [
+        { text: 'Any', checked: !cur, onpick: () => setAdv(key, '') },
+        ...opts.map(([v, , tip]) => ({ text: tip, checked: cur?.[0] === v, onpick: () => setAdv(key, String(v)) })),
+      ]),
+    }, icon(ic), el('span', { class: 'lab', text: `${name}: ` }), el('span', { text: cur ? cur[1] : 'Any' }), sortChevron());
+  };
+  const timeG = pill('clock', 'Time', 'minutes', [[15, '15′', 'Up to 15 minutes'], [30, '30′', 'Up to 30 minutes'], [60, '1h', 'Up to 1 hour'], [120, '2h', 'Up to 2 hours']]);
+  const weightG = pill('heavy', 'Weight', 'band', [['light', 'Light', 'Light'], ['medium', 'Medium', 'Medium'], ['heavy', 'Heavy', 'Heavy']]);
+  const rateG = pill('star', 'Rating', 'rating', [['5', '5★', 'Rated 5 stars'], ['4', '4★+', 'Rated 4 stars or more'], ['3', '3★+', 'Rated 3 stars or more'], ['none', 'Unrated', 'Not rated yet']]);
   return el('div', { class: 'tonight' }, stepper, timeG, weightG, rateG);
 }
 
 function renderChips() {
   const host = $('#chips');
-  host.replaceChildren(
+  closePop();
+  // left: what to filter by (scrolls sideways when narrow); right: more filters, sort and add, always in view (1.47.0)
+  const active = S.chips.size || ['players', 'minutes', 'band', 'rating'].some((k) => S.adv[k]) || advCount();
+  fill(host, el('div', { class: 'chips-main' },
     tonightBar(),
     ...CHIPS.map((c) => el('button', {
       type: 'button', class: 'chip', 'aria-pressed': String(S.chips.has(c.id)), 'aria-label': c.label, 'data-tip': c.label,
       onclick: () => { S.chips.has(c.id) ? S.chips.delete(c.id) : S.chips.add(c.id); if (c.id === 'cull' && S.chips.has('cull') && S.tab !== 'all') S.tab = 'owned'; applyFilter(); },
     }, icon(c.icon), el('span', { class: 'lab', text: c.label }))),
+    active ? el('button', { type: 'button', class: 'chip clear', 'aria-label': 'Clear all filters', 'data-tip': 'Clear all filters', onclick: () => $('#emptyReset').click() },
+      el('span', { text: 'Clear' })) : null),
+  el('div', { class: 'chips-end' },
     el('button', { type: 'button', class: 'chip sortbtn', 'aria-haspopup': 'menu', 'aria-label': `Sort order: ${SORT_SHORT[S.sort]}. Change`, 'data-tip': `Sort: ${SORT_SHORT[S.sort]}`, onclick: (e) => openSortMenu(e.currentTarget) },
-      icon('sort'), el('span', { class: 'lab', text: 'Sort: ' }), el('span', { text: SORT_SHORT[S.sort] }), sortChevron()),
+      icon('sort'), el('span', { class: 'lab', text: 'Sort: ' }), el('span', { class: 'sortval', text: SORT_SHORT[S.sort] }), sortChevron()),
     el('button', { type: 'button', class: 'chip more', 'aria-label': 'More filters', 'data-tip': 'More filters', onclick: openFilters },
       icon('sliders'), el('span', { class: 'lab', text: 'More filters' }), advCount() ? el('b', { text: String(advCount()) }) : null),
-    ...(!isSimple() && lookupOn ? [el('button', { type: 'button', class: 'chip add', 'data-tip': 'Add a game', 'aria-label': 'Add a game', onclick: openWishAdd }, icon('plus'), el('span', { text: 'Add a game' }))] : []));
+    ...(!isSimple() && lookupOn ? [el('button', { type: 'button', class: 'chip add', 'data-tip': 'Add a game', 'aria-label': 'Add a game', onclick: openWishAdd }, icon('plus'), el('span', { class: 'lab', text: 'Add a game' }))] : [])));
+  const main = host.querySelector('.chips-main');
+  main.addEventListener('scroll', fadeChips, { passive: true });
+  fadeChips();
 }
+/** A soft fade on the side of the filter chips where more are hidden, so it is clear the row scrolls. */
+function fadeChips() {
+  const m = $('#chips .chips-main');
+  if (!m) return;
+  m.classList.toggle('more-right', m.scrollLeft + m.clientWidth < m.scrollWidth - 2);
+  m.classList.toggle('more-left', m.scrollLeft > 2);
+}
+addEventListener('resize', debounce(fadeChips, 100));
 
 // ---- sort menu ----
 function sortChevron() {
@@ -690,7 +742,7 @@ async function fetchExtras(id, d) {
     d.photo?.url ? asFile(d.photo.url, 'bgg-photo.jpg').then((f) => media.addPhotos(id, [f])).then((r) => { if (r.added.length) got.push('a photo'); }) : null,
     apiGet(`videos?q=${encodeURIComponent(d.name)}`).then((r) => r.json()).then(async (v) => {
       let n = 0;
-      for (const x of [...(v.howto || []), ...(v.review || [])]) {
+      for (const x of media.pickNewVideos(id, [], [...(v.howto || []), ...(v.review || [])])) {   // up to 15, plus new channels
         try { await media.addVideo(id, `https://www.youtube.com/watch?v=${x.id}`, { title: x.title, channel: x.channel }); n++; } catch { /* already there */ }
       }
       if (n) got.push(`${n} video${n > 1 ? 's' : ''}`);
@@ -1090,6 +1142,12 @@ function paintFs() {
 }
 $('#fsBtn').hidden = !fullscreen.init(paintFs);                 // hidden where pages cannot go full screen (iPhone)
 $('#fsBtn').addEventListener('click', (e) => { e.stopPropagation(); fullscreen.toggle(); });
+// ---- Display (1.47.0): effects, full screen and sound share one button; the three buttons stay (hidden) and keep their logic and keys ----
+$('#dispBtn').addEventListener('click', (e) => openPop(e.currentTarget, 'Display', [
+  { role: 'menuitemcheckbox', checked: fxOn(), text: REDUCED.matches ? 'Cinematic effects: off (this device asks for less motion)' : `Cinematic effects: ${fxOn() ? 'on' : 'off'}`, onpick: () => { if (!REDUCED.matches) $('#fxBtn').click(); } },
+  ...(fullscreen.supported() ? [{ role: 'menuitemcheckbox', checked: fullscreen.isFull(), text: `Full screen: ${fullscreen.isFull() ? 'on' : 'off'}  (F)`, onpick: () => fullscreen.toggle() }] : []),
+  { role: 'menuitemcheckbox', checked: soundOn(), text: `Sound: ${soundOn() ? 'on' : 'off'}  (M)`, onpick: () => $('#soundBtn').click() },
+]));
 paintFs();
 paintSound();
 // the cinema camera: cinematic effects (the pull-out, the tilt, the star drop, confetti) on or off

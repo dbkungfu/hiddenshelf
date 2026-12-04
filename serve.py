@@ -95,15 +95,22 @@ def lan_addresses():
 
 
 # YouTube channels whose how-to-play videos are listed first when a game is added
-# By display name, or by @handle (the part after youtube.com/, which never changes)
-PREFERRED_CHANNELS = ["Before You Play", "Watch It Played", "The Dice Tower", "Dice Tower Encore", "Totally Tabled",
-                      "Rolling Solo", "One Stop Co-op Shop", "Sir Thecos", "Table for One",
-                      "@shutupandsitdown", "@3MBG", "@CardboardEast", "@kovray", "@MeepleUniversity",
-                      "@MeetMeAtTheTable", "@NoRollsBarred"]
+# Channels whose videos are picked live in channels.json next to this file (1.47.1), by @handle only (unique and
+# permanent; display names have look-alikes). Read again whenever the file changes, so editing it is enough.
+CHANNELS_FILE = os.path.join(ROOT, "channels.json")
+_channels = {"mtime": None, "list": []}
 
 
 def preferred_channels():
-    return PREFERRED_CHANNELS
+    try:
+        mt = os.path.getmtime(CHANNELS_FILE)
+        if mt != _channels["mtime"]:
+            with open(CHANNELS_FILE, encoding="utf-8") as f:
+                rows = json.load(f).get("channels", [])
+            _channels.update(mtime=mt, list=[r["handle"] if isinstance(r, dict) else str(r) for r in rows if r])
+    except (OSError, ValueError, KeyError) as e:
+        print(f"channels.json could not be read ({e}); using the last good list", flush=True)
+    return _channels["list"]
 
 
 # "Send to phone": the PC's own page hands over a backup zip, a phone on the home network fetches it.

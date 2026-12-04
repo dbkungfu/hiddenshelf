@@ -31,6 +31,7 @@
       <button type="button" data-tab="wish" aria-pressed="false" data-tip="Wish"><svg class="ic" aria-hidden="true"><use href="#i-wish"/></svg><span class="lab">Wish</span> <span class="n"></span></button>
       <button type="button" data-tab="all" aria-pressed="false" data-tip="All"><svg class="ic" aria-hidden="true"><use href="#i-all"/></svg><span class="lab">All</span> <span class="n"></span></button>
     </nav>
+    <button type="button" class="tabpick" id="tabPick" aria-haspopup="menu" aria-label="Choose the shelf: owned, sold, given away, wish, all"></button>
     <div class="tools">
       <div class="search" id="search">
         <button type="button" class="icon" id="searchBtn" aria-label="Search games" title="Search (/)">
@@ -50,6 +51,7 @@
       <button type="button" class="icon" id="fxBtn" aria-label="Cinematic effects are on. Tap to turn them off" data-tip="Cinematic effects on" aria-pressed="true"><svg class="ic" aria-hidden="true"><use id="fxUse" href="#i-cine_on"/></svg></button>
       <button type="button" class="icon" id="fsBtn" aria-label="Full screen" data-tip="Full screen" aria-pressed="false" hidden><svg class="ic" aria-hidden="true"><use id="fsUse" href="#i-fs_on"/></svg></button>
       <button type="button" class="icon" id="soundBtn" aria-label="Sound is on. Tap to turn it off" data-tip="Sound on" aria-pressed="true"><svg class="ic" aria-hidden="true"><use id="soundUse" href="#i-sound_on"/></svg></button>
+      <button type="button" class="icon" id="dispBtn" aria-haspopup="menu" aria-label="Display: cinematic effects, full screen, sound" data-tip="Display"><svg class="ic" aria-hidden="true"><use href="#i-screen"/></svg></button>
       <button type="button" class="icon modebtn" id="modeBtn" aria-label="View only. Tap to allow editing" data-tip="View only" aria-pressed="false"><svg class="ic" aria-hidden="true"><use id="modeUse" href="#i-lock"/></svg><span class="lab" id="modeLab">View only</span></button>
       <button type="button" class="icon" id="menuBtn" aria-label="Menu: backup, collection at a glance, how to use, shortcuts, about" title="Menu">
         <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" class="f"/><circle cx="12" cy="12" r="1.6" class="f"/><circle cx="19" cy="12" r="1.6" class="f"/></svg>

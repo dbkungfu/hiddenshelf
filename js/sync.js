@@ -120,7 +120,10 @@ async function pull(parts) {
     const bad = report.filter((x) => !x.ok);
     if (bad.length) console.warn('Server sync: some parts could not be applied', bad);
   } finally { muted--; }
-  for (const [p, v] of Object.entries(vers)) st.ver[p] = v;
+  // only parts this app could read count as received: a file in a newer format (from an updated client) is fetched
+  // again after this app updates, instead of being skipped for good
+  const readOk = new Set(read.items.map((i) => i.name));
+  for (const [p, v] of Object.entries(vers)) if (readOk.has(`${p}.json`)) st.ver[p] = v;
   save();
   hooks.changed();
   return want.some((p) => !LIGHT.has(p));

@@ -35,14 +35,27 @@ export const videos = (game) => active('video', game);
 export const isHidden = (game, hk) => !!recs.get(`hide:${game}:${hk}`)?.hidden;
 
 export function summary() {
-  let photosN = 0, videosN = 0, hidden = 0, covers = 0;
+  let photosN = 0, videosN = 0, hidden = 0, covers = 0, placed = 0;
   for (const r of recs.values()) {
     if (r.kind === 'photo' && !r.deleted) photosN++;
     else if (r.kind === 'video' && !r.deleted) videosN++;
     else if (r.kind === 'cover' && !r.deleted) covers++;
     else if (r.kind === 'hide' && r.hidden) hidden++;
+    else if (r.kind === 'place') placed++;
   }
-  return { photos: photosN, videos: videosN, hidden, covers, total: photosN + videosN + hidden + covers };
+  return { photos: photosN, videos: videosN, hidden, covers, placed, total: photosN + videosN + hidden + covers + placed };
+}
+
+/** Your choice for one YouTube video of a game (1.48.0, file format 1.12): true = show it on the How to play tab,
+ *  false = Videos tab only, undefined = decided by its title. Kept as a "place" record, so it syncs and backs up. */
+export const howtoChoice = (game, vid) => { const r = recs.get(`place:${game}:${vid}`); return r ? r.howto : undefined; };
+export async function setHowto(game, vid, howto) {
+  assertEditable();
+  const key = `place:${game}:${vid}`;
+  const rec = { key, kind: 'place', game, id: vid, howto: !!howto, updated_at: nowISO() };
+  recs.set(key, rec);
+  await store.put('media', key, rec);
+  emit(game);
 }
 
 export async function photoUrl(rec) {
@@ -201,6 +214,24 @@ export async function lookupYouTube(url) {
     const j = await r.json();
     return { title: j.title, channel: j.author_name };
   } catch { return null; }
+}
+
+export const VIDEO_LIMIT = 15;
+/** Which found videos to add to a game (1.48.2): skip ones it has, you removed or hid; add while the game has fewer
+ *  than VIDEO_LIMIT videos; past that, still add one from any channel the game has no video from yet.
+ *  existing: [{ id, channel }] of the videos the game shows now; found: [{ id, title, channel }] best first. */
+export function pickNewVideos(game, existing, found) {
+  const have = new Set(existing.map((v) => v.id));
+  const chans = new Set(existing.map((v) => (v.channel || '').toLowerCase()).filter(Boolean));
+  let count = existing.length;
+  const out = [];
+  for (const v of found) {
+    if (have.has(v.id) || videoRemoved(game, v.id) || isHidden(game, `v:${v.id}`)) continue;
+    const ch = (v.channel || '').toLowerCase();
+    if (count >= VIDEO_LIMIT && chans.has(ch)) continue;           // full, and this channel is already here
+    out.push(v); have.add(v.id); chans.add(ch); count++;
+  }
+  return out;
 }
 
 /** True if you removed this YouTube video from this game before (so "Find videos again" does not bring it back). */

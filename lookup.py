@@ -220,18 +220,10 @@ def find_videos(name, preferred=()):
             if sc > 0:
                 ranked.append((sc, v))
         ranked.sort(key=lambda x: -x[0])
-        picked, channels = [], set()
-        for _, v in ranked:                       # at most one video per channel, so the list is varied
-            if v["channel"] in channels:
-                continue
-            channels.add(v["channel"])
-            picked.append(dict(v, kind=kind))
-        # Every matching video from a preferred channel is kept (up to 6 how-to and 4 reviews, best first: at most 10
-        # a search, 1.46.7); other channels only fill up to 2 how-to and 1 review when the preferred ones are fewer.
-        cap, base = (6, 2) if kind == "howto" else (4, 1)
-        fav = [v for v in picked if is_pref(v)][:cap]
-        rest = [v for v in picked if not is_pref(v)][:max(0, base - len(fav))]
-        res[kind] = sorted(fav + rest, key=picked.index)
+        # Every matching video from the preferred channels, best first; a channel can give several (1.48.2).
+        # Only preferred channels (1.46.8, the owner's choice). How many are added is decided by the app, which knows
+        # what the game already has: up to 15 per game, plus any from a channel the game has nothing from yet.
+        res[kind] = [dict(v, kind=kind) for _, v in ranked if is_pref(v)]
     return res
 
 

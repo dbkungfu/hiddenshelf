@@ -413,25 +413,26 @@ function renderVideos(g) {
     again.disabled = true; again.textContent = 'Searching YouTube…'; msg.textContent = '';
     try {
       const r = await deps.findVideos(g.title);
-      const have = new Set([...(currentFull.videos || []).map((v) => ytId(v.url)), ...media.videos(g.id).map((v) => v.id)]);
+      // what the game shows now (built in, not hidden; and yours), then up to 15 in all, plus channels it has nothing from yet
+      const existing = [...(currentFull.videos || []).filter((v) => !media.isHidden(g.id, `v:${ytId(v.url) || v.url}`)).map((v) => ({ id: ytId(v.url), channel: v.channel })),
+        ...media.videos(g.id).map((v) => ({ id: v.id, channel: v.channel }))];
       let n = 0;
-      for (const x of [...(r.howto || []), ...(r.review || [])]) {
-        if (have.has(x.id) || media.videoRemoved(g.id, x.id) || media.isHidden(g.id, `v:${x.id}`)) continue;
+      for (const x of media.pickNewVideos(g.id, existing, [...(r.howto || []), ...(r.review || [])])) {
         try { await media.addVideo(g.id, `https://www.youtube.com/watch?v=${x.id}`, { title: x.title, channel: x.channel }); n++; } catch { /* already there */ }
       }
-      toast(n ? `Added ${n} video${n > 1 ? 's' : ''}` : 'No new videos found: the best matches are already here.', 4000);
+      toast(n ? `Added ${n} video${n > 1 ? 's' : ''}` : `No new videos to add: they are already here, the game has ${media.VIDEO_LIMIT} or more and the rest come from channels it already has, or your channels have not covered it.`, 5000);
     } catch (err) { msg.textContent = `Could not search YouTube: ${err.message || 'unknown error'}`; }
     finally { again.disabled = false; again.textContent = 'Find videos again'; }
   };
   fill(sec, el('h3', { text: 'Videos' }),
     items.length
-      ? el('div', { class: 'videos' }, items.map((it) => el('div', { class: 'vitem' }, videoCard(it.v), isSimple() ? null : removeBtn('Remove this video', it.remove))))
+      ? el('div', { class: 'videos' }, items.map((it) => el('div', { class: 'vitem' }, videoCard(it.v), howToToggle(g, it.v), isSimple() ? null : removeBtn('Remove this video', it.remove))))
       : el('p', { class: 'quiet', text: 'No videos yet.' }),
     isSimple() ? null : form, again ? el('div', { class: 'btns', style: 'margin-top:8px' }, again) : null, isSimple() ? null : msg);
 }
 
 media.onChange((game) => {
-  if (open && current && current.id === game) { renderPhotos(current); renderVideos(current); showCover(current); }
+  if (open && current && current.id === game) { renderPhotos(current); renderVideos(current); renderHowVideos(current); showCover(current); }
 });
 
 // ---- the box cover -------------------------------------------------------------
@@ -560,7 +561,8 @@ function buildBody(g, c) {
   }
   const ed = c.edition_and_expansion_compatibility?.edition_checks || [];
   if (ed.length) learn.push(el('p', { class: 'quiet', style: 'margin-top:14px', text: `Your edition and expansions are not recorded, so check these against your copy. ${ed[0]}` }));
-  if (learn.length) how.push(section('Learn to play', learn));
+  learn.push(el('div', { id: 'howVideos' }));                   // filled by renderHowVideos once the page is up
+  how.push(section('Learn to play', learn));
 
   // similar
   const sim = (c.similar_games_owned || []).map((s) => ({ s, other: deps.byId(s.game_id) })).filter((x) => x.other && status.statusOf(x.other.id) === 'owned');
@@ -584,6 +586,7 @@ function buildBody(g, c) {
   ]);
   renderPhotos(g);
   renderVideos(g);
+  renderHowVideos(g);
 }
 
 // ---- tabs ----------------------------------------------------------------------
@@ -640,7 +643,47 @@ function mountTabs(defs) {
 // ---- games added by search have no researched profile; these two tabs make do with what is known -------------------
 const slugOf = (t) => String(t || 'game').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'game';
 const bggPage = (g, part = '') => `https://boardgamegeek.com/boardgame/${g.bgg}/${slugOf(g.title)}${part}`;
-const HOWTO_TITLE = /how to play|how-to-play|learn to play|rules|tutorial|teach/i;
+// a video that teaches the game; "in about 3 minutes" explainers count too (3 Minute Board Games), playthroughs and reviews do not
+const HOWTO_TITLE = /how to play|how-to-play|learn to play|rules|tutorial|teach|in (about )?\d+ minutes|explained/i;
+
+/** Is this video on the How to play tab: your choice if you made one (1.48.0), otherwise by its title. */
+function isHowTo(g, v) {
+  const c = media.howtoChoice(g.id, ytId(v.url) || v.url);
+  return c !== undefined ? c : HOWTO_TITLE.test(v.title || '');
+}
+/** A small switch under a video: on the How to play tab or not. YouTube videos, editing mode only. */
+function howToToggle(g, v) {
+  const id = ytId(v.url);
+  if (!id || isSimple()) return null;
+  const on = isHowTo(g, v);
+  return el('button', { type: 'button', class: 'howto-tog', 'aria-pressed': String(on), 'data-tip': on ? 'Shown on the How to play tab. Tap to keep it on the Videos tab only' : 'Tap to show it on the How to play tab too',
+    onclick: async () => { try { await media.setHowto(g.id, id, !on); toast(on ? 'Now on the Videos tab only' : 'Now also on the How to play tab', 2500); } catch (e) { toast(e.message); } } },
+  on ? '✓ In How to play' : '+ How to play');
+}
+/** Every how-to video of the open game (built in and found or added by you, not hidden or removed), for the How to play tab (1.47.3). */
+function howToVideos(g) {
+  const seen = new Set(), out = [];
+  for (const v of currentFull?.videos || []) {
+    const id = ytId(v.url);
+    if (!isHowTo(g, v) || media.isHidden(g.id, `v:${id || v.url}`) || seen.has(id || v.url)) continue;
+    seen.add(id || v.url); out.push(v);
+  }
+  for (const r of media.videos(g.id)) {
+    const v = { url: r.url, title: r.title, channel: r.channel, type: '', preferred_channel: false };
+    if (!isHowTo(g, v) || seen.has(r.id)) continue;
+    seen.add(r.id); out.push(v);
+  }
+  return out;
+}
+/** The how-to videos on the How to play tab: all of them, no limit; kept in step when videos are added or removed. */
+function renderHowVideos(g) {
+  const box = $('#howVideos');
+  if (!box || !current || current.id !== g.id) return;
+  const vids = howToVideos(g);
+  fill(box, vids.length
+    ? [el('p', { style: 'margin:18px 0 8px', text: `How-to videos (${vids.length})` }), el('div', { class: 'videos' }, vids.map((v) => el('div', { class: 'vitem' }, videoCard(v), howToToggle(g, v))))]
+    : el('p', { class: 'quiet', style: 'margin-top:14px', text: 'No how-to videos yet. On the Videos tab, use Find videos again, paste a YouTube link, or tap "+ How to play" under any video.' }));
+}
 
 /** The "How to play" tab for a game with no researched rules help: where to find the rulebook and videos. */
 function basicHowTo(g) {
@@ -651,10 +694,9 @@ function basicHowTo(g) {
     btns.push(el('a', { class: 'btn ghost', href: bggPage(g, '/videos'), target: '_blank', rel: 'noopener noreferrer', text: 'Videos on BoardGameGeek' }));
   }
   btns.push(el('a', { class: 'btn ghost', href: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${g.title} how to play`)}`, target: '_blank', rel: 'noopener noreferrer', text: 'How to play on YouTube' }));
-  const found = media.videos(g.id).filter((r) => HOWTO_TITLE.test(r.title || '')).slice(0, 3);
   nodes.push(section('Learn to play',
     el('div', { class: 'btns', style: 'margin-bottom:14px' }, btns),
-    found.length ? el('div', { class: 'videos' }, found.map((r) => el('div', { class: 'vitem' }, videoCard({ url: r.url, title: r.title, channel: r.channel, type: '', preferred_channel: false })))) : null,
+    el('div', { id: 'howVideos' }),
     el('p', { class: 'quiet', style: 'margin-top:10px', text: 'This game has no researched rules help yet, so there is no list of rules people often get wrong. The links go to the rulebook and videos that other players have shared.' })));
   return nodes;
 }
@@ -735,6 +777,7 @@ function buildStub(g) {
   ]);
   renderPhotos(g);
   renderVideos(g);
+  renderHowVideos(g);
 }
 
 export function isOpen() { return open; }

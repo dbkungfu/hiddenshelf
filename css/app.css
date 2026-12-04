@@ -1461,3 +1461,34 @@ html[data-mode='advanced'] .modebtn .ic { color: var(--glow1); }
 .bgg-badge:focus-visible { outline: 2px solid var(--glow1); outline-offset: 2px; }
 .detail-card .bgg-badge { background: transparent; padding: 4px 0; }
 .quiet-note { color: var(--smoke); font-size: 12.5px; }
+
+/* ---- header and filter row tidy-up (1.47.0) ---- */
+.tools #fxBtn, .tools #fsBtn, .tools #soundBtn { display: none !important; }   /* in the Display menu now */
+.tabpick { display: none; align-items: center; gap: 8px; flex: 0 0 auto; padding: 8px 12px; border-radius: 999px; cursor: pointer;
+  background: var(--chalk); color: var(--ink); border: 0; font: 600 14px/1 var(--font-ui); }
+.tabpick .ic { width: 17px; height: 17px; }
+.tabpick .n { color: rgba(21, 18, 29, 0.6); font-weight: 400; font-variant-numeric: tabular-nums; }
+.tabpick svg:last-child { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+@media (min-width: 761px) and (max-width: 1239px) { .top .tabs { display: none; } .tabpick { display: inline-flex; } }
+.chips { justify-content: flex-start; overflow: visible; }
+.chips-main { display: flex; gap: 8px; align-items: center; min-width: 0; flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+.chips-main::-webkit-scrollbar { display: none; }
+.chips-end { display: flex; gap: 8px; align-items: center; flex: 0 0 auto; margin-left: auto; padding-left: 4px; }
+.chip.pill { display: inline-flex; align-items: center; gap: 6px; color: var(--chalk); }
+.chip.pill svg:last-child { width: 15px; height: 15px; }
+.chip.pill .lab { color: var(--smoke); }
+.chip.pill[aria-pressed='true'] .lab { color: rgba(21, 18, 29, 0.7); }
+.chip.clear { color: var(--glow1); border-color: transparent; background: none; }
+.chip.clear:hover { text-decoration: underline; }
+@media (min-width: 1240px) { .chips { justify-content: center; } .chips-end { margin-left: 8px; } }
+
+.chips-main.more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
+.chips-main.more-left { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px); mask-image: linear-gradient(to right, transparent, #000 36px); }
+.chips-main.more-left.more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
+@media (max-width: 760px) { .chip.sortbtn .sortval { display: none; } .chips-end { gap: 6px; } }
+
+/* "In How to play" switch under a video (1.48.0) */
+.vitem .howto-tog { margin-top: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent;
+  color: var(--smoke); font: 600 12px/1.2 var(--font-ui); cursor: pointer; }
+.vitem .howto-tog[aria-pressed='true'] { color: var(--ink); background: rgba(233, 180, 76, 0.35); border-color: rgba(233, 180, 76, 0.6); }
+.vitem .howto-tog:hover { border-color: var(--smoke); }

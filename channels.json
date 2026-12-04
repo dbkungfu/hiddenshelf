@@ -1,0 +1,125 @@
+{
+  "_about": "YouTube channels whose videos Hidden Shelf picks when you add a game or use Find videos again. Matched by handle only (the part after youtube.com/, e.g. @WatchItPlayed); the name is just for reading. Add or remove lines; the helper picks up the change by itself (on your server, run deploy.bat to copy it over).",
+  "channels": [
+    {
+      "handle": "@BeforeYouPlay",
+      "name": "Before You Play"
+    },
+    {
+      "handle": "@WatchItPlayed",
+      "name": "Watch It Played"
+    },
+    {
+      "handle": "@thedicetower",
+      "name": "The Dice Tower"
+    },
+    {
+      "handle": "@TotallyTabled",
+      "name": "Totally Tabled"
+    },
+    {
+      "handle": "@RollingSolo",
+      "name": "Rolling Solo"
+    },
+    {
+      "handle": "@OneStopCoopShop",
+      "name": "One Stop Co-op Shop"
+    },
+    {
+      "handle": "@SirThecos",
+      "name": "Sir Thecos"
+    },
+    {
+      "handle": "@table_for_one",
+      "name": "Table For One"
+    },
+    {
+      "handle": "@shutupandsitdown",
+      "name": "Shut Up & Sit Down"
+    },
+    {
+      "handle": "@3MBG",
+      "name": "3 Minute Board Games"
+    },
+    {
+      "handle": "@CardboardEast",
+      "name": "Cardboard East"
+    },
+    {
+      "handle": "@kovray",
+      "name": "Kovray"
+    },
+    {
+      "handle": "@MeepleUniversity",
+      "name": "Meeple University"
+    },
+    {
+      "handle": "@MeetMeAtTheTable",
+      "name": "Meet Me At The Table"
+    },
+    {
+      "handle": "@NoRollsBarred",
+      "name": "No Rolls Barred"
+    },
+    {
+      "handle": "@BoardGameHangover",
+      "name": "Board Game Hangover"
+    },
+    {
+      "handle": "@BoardGamingRamblings",
+      "name": "Board Gaming Ramblings"
+    },
+    {
+      "handle": "@TheBrokenMeeple",
+      "name": "The Broken Meeple"
+    },
+    {
+      "handle": "@Azure_Death",
+      "name": "Azure Death"
+    },
+    {
+      "handle": "@BoardGameBollocks",
+      "name": "Board Game Bollocks"
+    },
+    {
+      "handle": "@HungryGamerReviews",
+      "name": "Hungry Gamer"
+    },
+    {
+      "handle": "@TheBrothersMurph",
+      "name": "The Brothers Murph"
+    },
+    {
+      "handle": "@ThinkerThemer",
+      "name": "Thinker Themer"
+    },
+    {
+      "handle": "@BanterandBoards",
+      "name": "Banter and Boards"
+    },
+    {
+      "handle": "@Crimsonboardgames",
+      "name": "Crimson Board Games"
+    },
+    {
+      "handle": "@Shelfside",
+      "name": "Shelfside"
+    },
+    {
+      "handle": "@BoardOfItReviews",
+      "name": "Board of It"
+    },
+    {
+      "handle": "@BoardGameCabin",
+      "name": "Board Game Cabin"
+    },
+    {
+      "handle": "@JohnLaRuffa",
+      "name": "John LaRuffa"
+    },
+    {
+      "handle": "@TabletopTurtle",
+      "name": "Tabletop Turtle"
+    }
+  ]
+}
