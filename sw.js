@@ -1,7 +1,7 @@
 // Service worker: keeps the app shell and game data available offline and tells the page when
 // a new version is ready. Game images are not cached here; they live in IndexedDB.
 // Keep VERSION in step with APP_VERSION in js/version.js.
-const VERSION = '1.49.4';
+const VERSION = '1.49.8';
 const CACHE = `shelf-${VERSION}`;
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',

@@ -972,6 +972,7 @@ const detailDeps = {
   onRemoved() { detail.closeDetail({}); },
   lookupOn: () => lookupOn,                                        // is the helper (BGG and YouTube lookup) running
   findVideos: async (name) => (await apiGet(`videos?q=${encodeURIComponent(name)}`)).json(),
+  videoDate: async (id) => ((await (await apiGet(`videodate?id=${encodeURIComponent(id)}`)).json()).published || ''),   // 1.49.8
 };
 function openCurrent() {
   const g = S.list[cf.index];
@@ -1174,6 +1175,10 @@ function renderKeys(body) {
 const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'], ['howto', 'How to use'], ['keys', 'Shortcuts'], ['about', 'About'], ['updates', 'Update']];
 /** News for the Update tab (1.49.2), newest first: [version, date, text]. Keep each one short. */
 const UPDATES = [
+  ['1.49.8', '5/dec/2026', 'Videos you add yourself now show how old they are (the date comes from the video’s YouTube page).'],
+  ['1.49.7', '5/dec/2026', 'Carousel: long game names on the side of the boxes are 30% smaller, so more of the name fits.'],
+  ['1.49.6', '5/dec/2026', 'Game page: the Videos tab now comes before Photos.'],
+  ['1.49.5', '5/dec/2026', 'Carousel: bigger game boxes and a smaller game title. Solo Gaming Spotlight added to the YouTube channels used for videos.'],
   ['1.49.4', '5/dec/2026', 'Any game can now be deleted: open it and use Delete this game at the bottom of its Overview tab. Its photos and videos go with it.'],
   ['1.49.3', '5/dec/2026', 'Add a game now takes a BoardGameGeek link only, and a whole collection comes from your BGG CSV on the same page. Searching by name and reading a collection by username are removed.'],
   ['1.49.2', '5/dec/2026', 'Hidden Shelf will not use the official BoardGameGeek API. Sadly, the forum post about it was removed by a BGG moderator with a request not to keep promoting it, so the "Powered by BGG" logo has been removed. Adding a game by its BGG link and importing your BGG collection work as before.'],

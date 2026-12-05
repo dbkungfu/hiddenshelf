@@ -120,6 +120,10 @@
     {
       "handle": "@TabletopTurtle",
       "name": "Tabletop Turtle"
+    },
+    {
+      "handle": "@SoloGamingSpotlight",
+      "name": "Solo Gaming Spotlight"
     }
   ]
 }

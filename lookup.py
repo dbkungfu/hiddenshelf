@@ -121,6 +121,19 @@ def _yt_search(q):
     return out
 
 
+def video_date(vid):
+    """A YouTube video's exact publish date from its page, e.g. '2024-11-05T06:00:48-08:00', or '' (1.49.8).
+    Used when you paste a video yourself: YouTube's oEmbed gives the title and channel but no date."""
+    if not re.fullmatch(r"[\w-]{11}", vid or ""):
+        raise ValueError("That is not a YouTube video id.")
+    h = _get(f"https://www.youtube.com/watch?v={vid}", {"Accept-Language": "en-US,en;q=0.9", "Cookie": "CONSENT=YES+1"}, ttl=86400)
+    for pat in (r'"publishDate":"([^"]+)"', r'"uploadDate":"([^"]+)"', r'itemprop="datePublished" content="([^"]+)"'):
+        m = re.search(pat, h)
+        if m:
+            return m.group(1)
+    return ""
+
+
 _AGE_DAYS = {"second": 1 / 86400, "minute": 1 / 1440, "hour": 1 / 24, "day": 1, "week": 7, "month": 30.44, "year": 365.25}
 
 

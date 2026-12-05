@@ -404,6 +404,9 @@ function renderVideos(g) {
       const info = await media.lookupYouTube(url);
       await media.addVideo(g.id, url, info || {});
       toast('Video added');
+      input.value = '';
+      // oEmbed has no publish date, so ask the helper for it from the video's page; the age shows once it arrives (1.49.8)
+      if (deps?.lookupOn?.() && deps.videoDate) deps.videoDate(yid).then((d) => d && media.notePublished(g.id, yid, d)).catch(() => {});
     } catch (err) { msg.textContent = err.message; } finally { btn.disabled = false; }
   });
   items.sort((x, y) => byNewest(x.v, y.v));                       // newest first (1.49.1)
@@ -585,8 +588,8 @@ function buildBody(g, c) {
   mountTabs([
     { id: 'overview', label: 'Overview', nodes: overview },
     { id: 'how', label: 'How to play', nodes: how },
+    { id: 'videos', label: 'Videos', nodes: [videosSection(g)], count: true },     // before Photos (1.49.6)
     { id: 'photos', label: 'Photos', nodes: [photosSection(g)], count: true },
-    { id: 'videos', label: 'Videos', nodes: [videosSection(g)], count: true },
     { id: 'similar', label: 'Similar', nodes: similar },
   ]);
   renderPhotos(g);
@@ -786,8 +789,8 @@ function buildStub(g) {
         deleteRow(g)],
     },
     { id: 'how', label: 'How to play', nodes: basicHowTo(g) },
+    { id: 'videos', label: 'Videos', nodes: [videosSection(g)], count: true },     // before Photos (1.49.6)
     { id: 'photos', label: 'Photos', nodes: [photosSection(g)], count: true },
-    { id: 'videos', label: 'Videos', nodes: [videosSection(g)], count: true },
     { id: 'similar', label: 'Similar', nodes: autoSimilar(g) },
   ]);
   renderPhotos(g);

@@ -238,6 +238,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self._send(200, lookup.game_details(q.get("id", "")))
             if u.path == "/api/videos":
                 return self._send(200, lookup.find_videos(q.get("q", "").strip()[:120], preferred_channels()))
+            if u.path == "/api/videodate":               # publish date of one video, for "Add video" (1.49.8)
+                return self._send(200, {"published": lookup.video_date(q.get("id", "").strip())})
             if u.path == "/api/image":
                 data, ctype = lookup.fetch_image(q.get("url", ""))
                 return self._send(200, data, ctype)

@@ -118,7 +118,7 @@ export class Coverflow {
     const r = this.stage.getBoundingClientRect();
     const phone = r.width < 620;
     // the focused box is zoomed in front of the others, so the base size leaves room for it
-    this.box = clamp(Math.min(r.height * 0.74, r.width * (phone ? 0.6 : 0.38)), 140, 600);
+    this.box = clamp(Math.min(r.height * 0.79, r.width * (phone ? 0.66 : 0.44)), 140, 680);   // bigger boxes (1.49.5)
     this.stage.style.setProperty('--box', `${this.box}px`);
     const railH = Math.min(r.height, this.box);
     // Centre the focused box in the stage. It is zoomed towards the camera, which sits above, so it
@@ -163,7 +163,10 @@ export class Coverflow {
     const size = '100% 100%, auto 100%';      // the cover's own edge strip, no oversized image to draw
     face('.side.right', d, h, `rotateY(90deg) translateZ(${(w / 2).toFixed(1)}px)`).style.backgroundSize = size;
     face('.side.left', d, h, `rotateY(-90deg) translateZ(${(w / 2).toFixed(1)}px)`).style.backgroundSize = size;
-    for (const t of el.querySelectorAll('.ttl')) t.style.fontSize = `${clamp(d * 0.42, 9, 24).toFixed(1)}px`;
+    // side title: a long one that would not fit along the box edge is set 30% smaller (1.49.7)
+    let fs = clamp(d * 0.42, 9, 24);
+    if ((g.title || '').length * fs * 0.62 > h * 0.81) fs *= 0.7;
+    for (const t of el.querySelectorAll('.ttl')) t.style.fontSize = `${fs.toFixed(1)}px`;
     face('.top', w, d, `rotateX(90deg) translateZ(${(h / 2).toFixed(1)}px)`);
   }
 

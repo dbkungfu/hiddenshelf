@@ -340,7 +340,7 @@ h1, h2, h3, .empty-title, .pk-title, .stile b, .cb-title, .stamp .in, .pick-resu
 /* ---- info under the carousel -------------------------------------------- */
 .info { text-align: center; padding: 6px clamp(14px, 4vw, 40px) 4px; min-height: 8.4rem; }
 .info h1 {
-  margin: 0; font: 700 clamp(1.7rem, 1.05rem + 2.7vw, 3.1rem)/1.04 var(--font-display);
+  margin: 0; font: 700 clamp(1.36rem, 0.84rem + 2.16vw, 2.48rem)/1.04 var(--font-display);   /* 20% smaller (1.49.5) */
   letter-spacing: -0.015em; font-variation-settings: 'opsz' 72, 'SOFT' 100; text-wrap: balance;
 }
 .meta { margin: 9px 0 0; display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: center; align-items: center; color: var(--smoke); font-size: 14.5px; }

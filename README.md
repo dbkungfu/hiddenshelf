@@ -91,6 +91,8 @@ There is no login: anyone on your home network can open it. Don't open its port 
 
 ## Update
 
+**5 December 2026 (v1.49.5 to v1.49.7):** Display tweaks: bigger boxes and a smaller game title in the carousel, long game names on the side of the boxes made smaller so more of the name fits, and the Videos tab now comes before Photos on a game page. Solo Gaming Spotlight was added to the YouTube channels used for videos.
+
 **5 December 2026:** Hidden Shelf won't be using the official BoardGameGeek XML API. I applied for an API token and shared the app in the BGG forums, but sadly the forum post was removed by a BGG moderator with a request not to keep promoting it, so I'm leaving it there. The "Powered by BGG" logo, which the API terms asked for, has been removed.
 
 Nothing else changes: you can still add a game by pasting its BoardGameGeek link, or import your collection from the CSV you download from BGG. Hidden Shelf stays a free personal project, shared here for anyone who finds it useful. I'll keep adding features whenever a eureka moment strikes :)
