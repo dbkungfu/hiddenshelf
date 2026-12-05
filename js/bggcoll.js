@@ -1,6 +1,5 @@
 // "Add from a BoardGameGeek collection": read someone's BGG collection, show what would be added, add the ticked games.
-// Two ways in, one list afterwards:
-//   - the username, which needs the local helper (serve.py), because BoardGameGeek does not let a web page read it;
+// From a file (reading by username was removed in 1.49.2: no BGG API):
 //   - a file from BoardGameGeek: the CSV ("Download board games: all", you must be logged in) or the saved page (Ctrl+S).
 import { $, el } from './util.js';
 
@@ -103,14 +102,23 @@ export function toNewGame(it, place) {
 // ---------------------------------------------------------------------------
 // the window
 // ---------------------------------------------------------------------------
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
 
 /**
  * deps: { lookupOn: async () => bool, apiGetText: async (path) => string, find: (bggId) => game | undefined,
  *         ratingOf, playsOf, addGames, fillBlanks, afterAdd: (ids, text) => void, enrich: async (ids, progress, stopped) => number }
  */
-export function openBggCollection(deps) {
+/** Read a collection file from BoardGameGeek (the CSV, or a saved collection page) into { items, truncated }. */
+export async function readCollectionFile(file) {
+  const text = await file.text();
+  if (/\.csv$/i.test(file.name) || /^\ufeff?objectname,objectid/i.test(text.slice(0, 80))) return { items: parseCsv(text), truncated: false };
+  const { items, total } = parseHtml(text);
+  if (!items.length) throw new Error('No games found in this file. Choose the CSV from BoardGameGeek, or a saved collection page.');
+  return { items, truncated: total > items.length, savedPage: true };
+}
+
+/** Show what a collection file would add and add the ticked games (1.49.2: the file is chosen on the Add a game page). */
+export function openBggCollection(deps, coll) {
   const dlg = $('#bggColl'), body = $('#bggCollBody');
   let stop = false;
   dlg.addEventListener('close', () => { stop = true; }, { once: true });
@@ -118,59 +126,8 @@ export function openBggCollection(deps) {
   const msg = el('p', { class: 'form-msg', role: 'status', 'aria-live': 'polite' });
   const setMsg = (t, err = false) => { msg.textContent = t; msg.classList.toggle('err', err); };
 
-  async function fromUser(user, onProgress) {
-    const all = [];
-    let total = 0;
-    for (let page = 1; page <= 15; page++) {
-      if (stop) throw new Error('Stopped.');
-      onProgress(page === 1 ? 'Reading the collection…' : `Reading page ${page} of ${Math.ceil(total / PAGE_SIZE)}…`);
-      const { items, total: t } = parseHtml(await deps.apiGetText(`collection?user=${encodeURIComponent(user)}&page=${page}`));
-      total = t; all.push(...items);
-      if (all.length >= total || !items.length) break;
-      await wait(900);                                   // be gentle with BoardGameGeek
-    }
-    if (!all.length) throw new Error(`Nothing found for "${user}". Check the spelling. A private collection cannot be read.`);
-    return { items: all, truncated: total > all.length };
-  }
-
-  async function fromFile(file) {
-    const text = await file.text();
-    if (/\.csv$/i.test(file.name) || /^﻿?objectname,objectid/i.test(text.slice(0, 80))) return { items: parseCsv(text), truncated: false };
-    const { items, total } = parseHtml(text);
-    if (!items.length) throw new Error('No games found in this file. Choose the CSV from BoardGameGeek, or a saved collection page.');
-    return { items, truncated: total > items.length, savedPage: true };
-  }
-
-  // ---- step 1: where from
-  async function step1() {
-    const live = await deps.lookupOn();
-    const user = el('input', { type: 'text', id: 'bc_user', maxlength: 40, placeholder: 'BoardGameGeek username, e.g. dbkungfu', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'BoardGameGeek username' });
-    const go = el('button', { class: 'btn accent', type: 'submit', text: 'Get collection' });
-    const file = el('input', { type: 'file', accept: '.csv,.html,.htm,text/csv,text/html', hidden: true });
-    const run = async (work) => {
-      go.disabled = true; setMsg('');
-      try { step2(await work()); } catch (e) { go.disabled = false; setMsg(e.message || 'That did not work.', true); }
-    };
-    file.addEventListener('change', () => { const f = file.files[0]; file.value = ''; if (f) run(() => fromFile(f)); });
-    const form = el('form', { class: 'wishform' },
-      live
-        ? el('div', { class: 'field' }, el('label', { for: 'bc_user', text: 'BoardGameGeek username' }), el('div', { class: 'row-inline' }, user, go))
-        : el('p', { class: 'quiet', style: 'margin:0', text: 'Reading a collection by username only works when Hidden Shelf is started with start.bat or serve.py on your computer. Use a file from BoardGameGeek instead:' }),
-      el('div', { class: 'field' },
-        el('span', { class: 'lbl', text: live ? 'Or use a file from BoardGameGeek' : 'A file from BoardGameGeek' }),
-        el('div', { class: 'btns' }, el('button', { class: 'btn ghost', type: 'button', text: 'Choose a CSV or saved page…', onclick: () => file.click() })),
-        el('p', { class: 'quiet', style: 'margin:6px 0 0', text: 'On the collection page on BoardGameGeek, click "Download board games: all" (you need to be logged in to BoardGameGeek) and choose that .csv file here. A page saved with Ctrl+S also works, up to 300 games.' })),
-      file, msg);
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const u = user.value.trim();
-      if (!u) { setMsg('Type a BoardGameGeek username first.', true); user.focus(); return; }
-      run(() => fromUser(u, (t) => setMsg(t)));
-    });
-    body.replaceChildren(el('p', { text: 'Bring the games from a BoardGameGeek collection onto your shelf. Owned games come in as Owned, Prev. Owned as Owned on the Cull list, and Want to Play, Want to Buy and Wishlist as Wish. Games already on your shelf are not changed, except that a missing rating or play count is filled in.' }), form);
-    if (!dlg.open) dlg.showModal();
-    (live ? user : form.querySelector('button')).focus();
-  }
+  // Back (1.49.2): the file is chosen on the Add a game page, so going back closes this and reopens that page.
+  const step1 = () => { dlg.close(); deps.back?.(); };
 
   // ---- step 2: look at the list and choose
   function step2({ items, truncated }) {
@@ -231,7 +188,7 @@ export function openBggCollection(deps) {
     const more = el('div', { class: 'btns' });
     const live = ids.length && (await deps.lookupOn());
     body.replaceChildren(el('p', { text: `${text}.` }),
-      live ? el('p', { class: 'quiet', text: 'They have a name, link, year and, from the CSV, players, time and weight. Fetch their box covers and full details from BoardGameGeek now? It takes a few seconds per game, so a long list takes a while. You can close this window to stop; the games already done keep their covers.' }) : (ids.length ? el('p', { class: 'quiet', text: 'Covers and full details are fetched when Hidden Shelf runs with start.bat or serve.py on your computer. Open "Add from a BoardGameGeek collection" again then, or open each game.' }) : null),
+      live ? el('p', { class: 'quiet', text: 'They have a name, link, year and, from the CSV, players, time and weight. Fetch their box covers and full details from BoardGameGeek now? It takes a few seconds per game, so a long list takes a while. You can close this window to stop; the games already done keep their covers.' }) : (ids.length ? el('p', { class: 'quiet', text: 'Covers and full details are fetched when Hidden Shelf runs with start.bat or serve.py on your computer. Choose the same file on the Add a game page again then, or open each game.' }) : null),
       prog, more);
     const done = el('button', { class: 'btn ghost', type: 'button', text: 'Done', onclick: () => dlg.close() });
     if (live) {
@@ -246,5 +203,6 @@ export function openBggCollection(deps) {
     more.append(done);
   }
 
-  step1();
+  step2(coll);
+  if (!dlg.open) dlg.showModal();
 }

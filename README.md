@@ -12,8 +12,8 @@
 - Marks each game as Owned, Sold, Given away or Wish list, gives it your own 1 to 5 stars, and tracks the plays. You can filter and sort by your rating.
 - Gives every game its own page, styled like a rulebook, with how to play, videos and similar games.
 - Picks a game for you when you can't decide ("What should we play?").
-- Adds a new game for you: type part of its name and pick it from the BoardGameGeek results, and it fetches the details, cover and videos (both hosting options below include this search). Only games found on BoardGameGeek can be added.
-- Adds games from a BoardGameGeek collection: type a BoardGameGeek username, or choose the CSV you download from your collection page ("Download board games: all", you need to be logged in) or a saved collection page. Owned becomes Owned (also For Trade and Preordered), Prev. Owned becomes Owned on the Cull list, and Want to Play, Want to Buy and Wishlist become Wish. BoardGameGeek's 1 to 10 rating becomes your 1 to 5 stars (1-2 is one star, 9-10 is five) and the play count comes along. Games already on your shelf are never changed, except that a missing rating or play count is filled in.
+- Adds a new game for you: paste its BoardGameGeek link, and it fetches the details, cover and videos (both hosting options below include this). Only games found on BoardGameGeek can be added.
+- Adds games from a BoardGameGeek collection: choose the CSV you download from your collection page ("Download board games: all", you need to be logged in) or a saved collection page. Owned becomes Owned (also For Trade and Preordered), Prev. Owned becomes Owned on the Cull list, and Want to Play, Want to Buy and Wishlist become Wish. BoardGameGeek's 1 to 10 rating becomes your 1 to 5 stars (1-2 is one star, 9-10 is five) and the play count comes along. Games already on your shelf are never changed, except that a missing rating or play count is filled in.
 - Runs on your own Windows PC or home Linux server. No account, no cloud, and your data stays at home.
 
 ## Screenshots
@@ -89,6 +89,12 @@ There is no login: anyone on your home network can open it. Don't open its port 
 
 **Installing to the home screen and offline use** need a secure (https) address, which these plain home addresses are not. Everything else works.
 
+## Update
+
+**5 December 2026:** Hidden Shelf won't be using the official BoardGameGeek XML API. I applied for an API token and shared the app in the BGG forums, but sadly the forum post was removed by a BGG moderator with a request not to keep promoting it, so I'm leaving it there. The "Powered by BGG" logo, which the API terms asked for, has been removed.
+
+Nothing else changes: you can still add a game by pasting its BoardGameGeek link, or import your collection from the CSV you download from BGG. Hidden Shelf stays a free personal project, shared here for anyone who finds it useful. I'll keep adding features whenever a eureka moment strikes :)
+
 ## Free to use, not to sell
 
 Hidden Shelf is **free for personal and non-commercial use**. You can use it, change it for yourself and share it, as long as it stays non-commercial and you keep the license with it.
@@ -100,8 +106,6 @@ It uses the [PolyForm Noncommercial License 1.0.0](LICENSE.md). Please read the 
 ## About
 
 Made by **dbkungfu**: [GitHub](https://github.com/dbkungfu) and [BoardGameGeek](https://boardgamegeek.com/profile/dbkungfu).
-
-[![Powered by BGG](icons/powered-by-bgg.png)](https://boardgamegeek.com)
 
 Hidden Shelf is an independent hobby project. It is not affiliated with BoardGameGeek or GitHub. Game names, box covers and descriptions belong to their publishers and owners. The game information comes from sources such as BoardGameGeek and YouTube, and is shown only so the shelf can display your own collection. It is not covered by the license.
 

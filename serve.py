@@ -234,14 +234,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(h["data"])
                 return
-            if u.path == "/api/search":
-                return self._send(200, {"results": lookup.search_games(q.get("q", "").strip()[:120])})
             if u.path == "/api/game":
                 return self._send(200, lookup.game_details(q.get("id", "")))
             if u.path == "/api/videos":
                 return self._send(200, lookup.find_videos(q.get("q", "").strip()[:120], preferred_channels()))
-            if u.path == "/api/collection":
-                return self._send(200, lookup.collection_page(q.get("user", ""), q.get("page", 1)).encode("utf-8"), "text/html; charset=utf-8")
             if u.path == "/api/image":
                 data, ctype = lookup.fetch_image(q.get("url", ""))
                 return self._send(200, data, ctype)

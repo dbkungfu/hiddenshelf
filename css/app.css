@@ -1454,12 +1454,7 @@ html[data-mode='advanced'] .modebtn .ic { color: var(--glow1); }
 /* where the game page's information comes from (1.46.2) */
 .d-source { margin: 10px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--smoke); max-width: 70ch; }
 
-/* "Powered by BGG" (1.46.2): BGG's logo, unchanged, on a light chip so its dark text is legible on dark backgrounds */
 .bgg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
-.bgg-badge { display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 8px; background: #f3efe7; line-height: 0; }
-.bgg-badge img { width: 150px; height: auto; display: block; }
-.bgg-badge:focus-visible { outline: 2px solid var(--glow1); outline-offset: 2px; }
-.detail-card .bgg-badge { background: transparent; padding: 4px 0; }
 .quiet-note { color: var(--smoke); font-size: 12.5px; }
 
 /* ---- header and filter row tidy-up (1.47.0) ---- */
@@ -1495,3 +1490,9 @@ html[data-mode='advanced'] .modebtn .ic { color: var(--glow1); }
 
 /* how long ago a video came out (1.49.0) */
 .vc .vage { opacity: 0.85; white-space: nowrap; }
+
+/* Update tab in the menu (1.49.2) */
+.upd-item { padding: 10px 0; border-top: 1px solid var(--line, rgba(255,255,255,.12)); }
+.upd-item:first-of-type { border-top: 0; padding-top: 0; }
+.upd-head { margin: 0 0 4px; font-weight: 700; }
+.upd-item p:last-child { margin: 0; }

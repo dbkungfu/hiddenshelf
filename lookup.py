@@ -42,42 +42,6 @@ def _plain(s, limit=1500):
 
 
 # ---- BoardGameGeek ------------------------------------------------------------
-class Blocked(Exception):
-    """BoardGameGeek's bot protection (Cloudflare) refused the request. The message is shown in the app as is."""
-
-
-def _bgg_page(url, what, instead, **kw):
-    """Fetch a boardgamegeek.com page; turn a 403/429 (a "Just a moment..." check that only a real browser passes)
-    into a plain message saying what still works."""
-    try:
-        return _get(url, **kw)
-    except urllib.error.HTTPError as e:
-        if e.code in (403, 429):
-            raise Blocked(f"BoardGameGeek is blocking {what} from this computer right now. {instead}") from e
-        raise
-
-
-def collection_page(user, page=1):
-    """One page (300 games) of a public BoardGameGeek collection, as the HTML BoardGameGeek itself shows.
-    The page reads it with the browser's own HTML parser. (The official collection API needs a token.)"""
-    user = (user or "").strip()
-    if not re.fullmatch(r"[A-Za-z0-9_.\- ]{1,40}", user):
-        raise ValueError("That does not look like a BoardGameGeek username.")
-    page = max(1, min(int(page or 1), 30))
-    url = f"https://boardgamegeek.com/collection/user/{urllib.parse.quote(user)}?pageID={page}&subtype=boardgame"
-    return _bgg_page(url, "collection reads", "Use the CSV export from your BoardGameGeek collection instead, that still works.", ttl=900)
-
-
-def search_games(q, n=8):
-    url = "https://boardgamegeek.com/search/boardgame?" + urllib.parse.urlencode({"q": q, "nosession": 1, "showcount": n})
-    d = json.loads(_bgg_page(url, "searches", "Paste the game's BoardGameGeek link instead, that still works.",
-                             headers={"Accept": "application/json", "X-Requested-With": "XMLHttpRequest"}))
-    found = [{"id": str(i["objectid"]), "name": i.get("name") or i.get("primaryname"), "year": i.get("yearpublished")}
-             for i in d.get("items", []) if i.get("subtype", "boardgame") == "boardgame"]
-    found.sort(key=lambda x: "expansion" in (x["name"] or "").lower())      # base games first, expansions after
-    return found
-
-
 def game_details(gid):
     gid = re.sub(r"\D", "", str(gid))
     it = _json(f"https://api.geekdo.com/api/geekitems?objecttype=thing&objectid={gid}")["item"]
@@ -249,12 +213,10 @@ def find_videos(name, preferred=()):
     return res
 
 
-if __name__ == "__main__":                    # quick manual check:  python lookup.py "brass birmingham"
+if __name__ == "__main__":                    # quick manual check:  python lookup.py 224517
     import sys
-    q = " ".join(sys.argv[1:]) or "brass birmingham"
-    c = search_games(q)
-    print(c[:4])
-    if c:
-        g = game_details(c[0]["id"])
+    gid = (sys.argv[1:] or ["224517"])[0]         # a BoardGameGeek game id, e.g. 224517 (Brass: Birmingham)
+    if True:
+        g = game_details(gid)
         print({k: g[k] for k in ("name", "year", "players", "minutes", "minage", "weight", "types", "mechanisms")})
         print(find_videos(g["name"], ["Watch It Played", "Before You Play", "The Dice Tower"]))

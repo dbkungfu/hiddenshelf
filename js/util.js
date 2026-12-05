@@ -135,11 +135,6 @@ export function toast(msg, ms = 3200, action = null) {
   setTimeout(() => { t.classList.remove('in'); setTimeout(() => t.remove(), 300); }, action ? Math.max(ms, 7000) : ms);
 }
 
-/** BoardGameGeek's "Powered by BGG" logo, linked to BGG, as its XML API terms ask (1.46.2). BGG's own file, unchanged;
- *  on dark backgrounds it sits on a light chip so its dark text stays legible. */
-export const bggBadge = () => el('a', { class: 'bgg-badge', href: 'https://boardgamegeek.com', target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Powered by BGG: open BoardGameGeek in a new tab' },
-  el('img', { src: 'icons/powered-by-bgg.png', alt: 'Powered by BGG', width: 150, height: 44 }));
-
 export function fmtBytes(n) {
   if (n < 1024) return `${n} B`;
   if (n < 1048576) return `${(n / 1024).toFixed(0)} KB`;

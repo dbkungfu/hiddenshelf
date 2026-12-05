@@ -1,4 +1,4 @@
-import { $, $$, el, fill, norm, clamp, debounce, toast, bggBadge, ago, playersText, playersNum, playersNoun, fmtRange, fmtBytes, fmtDate, fmtDateTime, cmpVer, checkCompat, todayISO, fxOn, setFx, REDUCED, WEIGHT_BANDS } from './util.js';
+import { $, $$, el, fill, norm, clamp, debounce, toast, ago, playersText, playersNum, playersNoun, fmtRange, fmtBytes, fmtDate, fmtDateTime, cmpVer, checkCompat, todayISO, fxOn, setFx, REDUCED, WEIGHT_BANDS } from './util.js';
 import { soundOn, setSound, sfx } from './sfx.js';
 import { confetti } from './fx.js';
 import { APP_VERSION, APP_BUILD_DATE, SCHEMA_VERSION } from './version.js';
@@ -14,7 +14,7 @@ import { Spines, die } from './spines.js';
 import { openAppExport } from './appexport.js';
 import { openReset, JUST_RESET } from './reset.js';
 import * as library from './library.js';
-import { openBggCollection } from './bggcoll.js';
+import { openBggCollection, readCollectionFile } from './bggcoll.js';
 import { renderHowTo } from './howto.js';
 import { openSendToClient, getFromServer, onServer } from './handoff.js';
 import * as sync from './sync.js';
@@ -756,13 +756,13 @@ const detailsOf = (d) => ({
   types: d.types, categories: d.categories, mechanisms: d.mechanisms, designers: d.designers, publishers: d.publishers,
 });
 
-/** Add games from a BoardGameGeek collection: by username (needs the helper) or from a file. */
-function addFromCollection() {
+/** Add games from a BoardGameGeek collection file (the CSV or a saved page), already read (1.49.2). */
+function addFromCollection(coll) {
   if (isSimple()) return;
   $('#wishAdd').close();
   openBggCollection({
+    back: () => openWishAdd(),
     lookupOn: lookupAvailable,
-    apiGetText: async (path) => (await apiGet(path)).text(),
     find: (bgg) => inList(bgg),
     ratingOf: (id) => status.ratingOf(id), playsOf: (id) => status.playsOf(id),
     addGames: (items) => status.addGames(items),
@@ -785,7 +785,7 @@ function addFromCollection() {
       }
       return done;
     },
-  });
+  }, coll);
 }
 
 async function addFromBgg(bggId, note, setMsg, as) {
@@ -806,66 +806,54 @@ async function addFromBgg(bggId, note, setMsg, as) {
 async function openWishAdd() {
   if (isSimple()) return;
   if (!(await lookupAvailable())) { renderChips(); toast('The lookup helper is not running, so games cannot be added right now.', 6000); openHowTo(); return; }       // it was running when the button was drawn
-  const q = el('input', { id: 'w_q', type: 'text', maxlength: 160, placeholder: 'Start typing a name, or paste a BoardGameGeek link', autocomplete: 'off', 'aria-label': 'Game name' });
+  const q = el('input', { id: 'w_q', type: 'text', maxlength: 300, placeholder: 'Paste a BoardGameGeek link, e.g. boardgamegeek.com/boardgame/…', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'BoardGameGeek link' });
   const note = el('input', { id: 'w_note2', type: 'text', maxlength: 200, placeholder: 'Price, shop, who recommended it', autocomplete: 'off', 'aria-label': 'Note' });
   const noteField = el('div', { class: 'field' }, el('label', { for: 'w_note2', text: 'Note (optional)' }), note);
   const as = asPicker((v) => { noteField.hidden = v === 'owned'; });
   noteField.hidden = as.get() === 'owned';
-  const results = el('div', { class: 'list wish-results' });
   const msg = el('p', { class: 'form-msg', role: 'status' });
-  const go = el('button', { class: 'btn accent', type: 'submit', text: 'Find game' });
-  let busy = false, seq = 0, timer = 0;
+  const go = el('button', { class: 'btn accent', type: 'submit', text: 'Add game' });
+  let busy = false;
   const setMsg = (t, err = false) => { msg.textContent = t; msg.classList.toggle('err', err); };
-  const lock = (on) => { busy = on; go.disabled = on; for (const b of results.querySelectorAll('button')) b.disabled = on; };
+  const lock = (on) => { busy = on; go.disabled = on; };
   const pick = async (bggId) => {
-    clearTimeout(timer); seq++;
     lock(true);
     try { await addFromBgg(bggId, note.value.trim(), setMsg, as.get()); }
     catch (e) { lock(false); setMsg(tryAgain(e.message), true); }
   };
-  /** Looks the name up. While you are still typing (live) nothing is locked and an answer that is out of date is dropped. */
-  const search = async (text, live) => {
-    const my = ++seq;
-    if (!live) { results.replaceChildren(); lock(true); }
-    setMsg('Searching BoardGameGeek…');
-    try {
-      const { results: found } = await (await apiGet(`search?q=${encodeURIComponent(text)}`)).json();
-      if (my !== seq) return;
-      lock(false);
-      results.replaceChildren();
-      setMsg(found.length ? 'Pick the game you mean:' : 'Nothing found on BoardGameGeek with that name. Check the spelling.', !found.length);
-      for (const r of found) {
-        const have = inList(r.id);
-        results.append(el('div', { class: 'wish-row' },
-          el('button', { class: 'item', type: 'button', onclick: () => pick(r.id) },
-            el('b', { text: r.name }), el('small', { text: `${r.year || 'Year unknown'}${have ? '. Already in your list' : ''}` })),
-          // a link beside each result, so you can check on BoardGameGeek that it is the game you mean
-          el('a', { class: 'bgg-link', href: `https://boardgamegeek.com/boardgame/${r.id}`, target: '_blank', rel: 'noopener noreferrer',
-            'aria-label': `See ${r.name} on BoardGameGeek (opens a new tab)`, 'data-tip': 'See it on BoardGameGeek' }, el('span', { text: 'BGG' }), icon('open'))));
-      }
-    } catch (err) { if (my !== seq) return; lock(false); setMsg(tryAgain(err.message), true); }
-  };
-  const form = el('form', { class: 'wishform' },
-    el('div', { class: 'field' }, el('label', { for: 'w_q', text: 'Game name or BoardGameGeek link' }), el('div', { class: 'row-inline' }, q, go)),
-    as.node, noteField, msg, results,
-    el('div', { class: 'btns wish-more' }, el('button', { class: 'btn ghost', type: 'button', text: 'Add from a BoardGameGeek collection…', onclick: addFromCollection })),
-    el('div', { class: 'bgg-row', style: 'margin-top:12px' }, bggBadge(), el('small', { class: 'quiet-note', text: 'Game details, covers and photos come from BoardGameGeek.' })));
-  // results appear as you type (from 3 letters on, after a short pause); the button and Enter still search straight away
-  q.addEventListener('input', () => {
-    clearTimeout(timer);
-    const t = q.value.trim();
-    if (t.length < 3 || (parseBgg(t) && /boardgamegeek/i.test(t))) { seq++; if (!t) { results.replaceChildren(); setMsg(''); } return; }
-    timer = setTimeout(() => { if (!busy) search(t, true); }, 450);
+  // a whole collection, on the same page (1.49.2): the CSV or a saved collection page from BoardGameGeek
+  const file = el('input', { type: 'file', accept: '.csv,.html,.htm,text/csv,text/html', hidden: true });
+  const collMsg = el('p', { class: 'form-msg', role: 'status' });
+  const choose = el('button', { class: 'btn ghost', type: 'button', text: 'Choose a CSV or saved page…', onclick: () => file.click() });
+  file.addEventListener('change', async () => {
+    const f = file.files[0]; file.value = '';
+    if (!f) return;
+    choose.disabled = true; collMsg.textContent = ''; collMsg.classList.remove('err');
+    try { addFromCollection(await readCollectionFile(f)); }
+    catch (e) { collMsg.textContent = e.message || 'That did not work.'; collMsg.classList.add('err'); }
+    finally { choose.disabled = false; }
   });
+  const collSec = el('div', { class: 'field wish-more' },
+    el('span', { class: 'lbl', text: 'Or add a whole BoardGameGeek collection' }),
+    el('div', { class: 'btns' }, choose),
+    el('p', { class: 'quiet', style: 'margin:6px 0 0', text: 'On your collection page on BoardGameGeek, click "Download board games: all" (you need to be logged in) and choose that .csv file. A page saved with Ctrl+S also works, up to 300 games. Your ratings and play counts come along, and you pick which games to add.' }),
+    file, collMsg);
+  const form = el('form', { class: 'wishform' },
+    el('div', { class: 'field' }, el('label', { for: 'w_q', text: 'BoardGameGeek link' }), el('div', { class: 'row-inline' }, q, go),
+      el('p', { class: 'quiet', style: 'margin:6px 0 0' }, 'Find the game on ',
+        el('a', { href: 'https://boardgamegeek.com', target: '_blank', rel: 'noopener noreferrer', text: 'BoardGameGeek' }),
+        ', copy the address of its page and paste it here.')),
+    as.node, noteField, msg,
+    collSec,
+    el('div', { class: 'bgg-row', style: 'margin-top:12px' }, el('small', { class: 'quiet-note', text: 'Game details, covers and photos come from BoardGameGeek.' })));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (busy) return;
-    clearTimeout(timer);
     const text = q.value.trim();
-    if (!text) { setMsg('Type the name of the game first.', true); q.focus(); return; }
+    if (!text) { setMsg('Paste the game\u2019s BoardGameGeek link first.', true); q.focus(); return; }
     const direct = parseBgg(text);
     if (direct && /boardgamegeek/i.test(text)) { pick(direct); return; }
-    search(text, false);
+    setMsg('That is not a BoardGameGeek game link. It looks like boardgamegeek.com/boardgame/123456/name.', true); q.focus();
   });
   $('#wishAddBody').replaceChildren(form);
   $('#wishAdd').showModal();
@@ -1181,7 +1169,12 @@ function renderKeys(body) {
 }
 
 // ---- the menu: one window with tabs ----
-const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'], ['howto', 'How to use'], ['keys', 'Shortcuts'], ['about', 'About']];
+const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'], ['howto', 'How to use'], ['keys', 'Shortcuts'], ['about', 'About'], ['updates', 'Update']];
+/** News for the Update tab (1.49.2), newest first: [version, date, text]. Keep each one short. */
+const UPDATES = [
+  ['1.49.3', '5/dec/2026', 'Add a game now takes a BoardGameGeek link only, and a whole collection comes from your BGG CSV on the same page. Searching by name and reading a collection by username are removed.'],
+  ['1.49.2', '5/dec/2026', 'Hidden Shelf will not use the official BoardGameGeek API. Sadly, the forum post about it was removed by a BGG moderator with a request not to keep promoting it, so the "Powered by BGG" logo has been removed. Adding a game by its BGG link and importing your BGG collection work as before.'],
+];
 let settingsTab = 'backup';
 function paintSettingsTabs(tab) {
   const bar = $('#settingsTabs');
@@ -1320,7 +1313,7 @@ async function renderSettings(animate = false) {
       updNote),
     el('section', { class: 'sec credit' },
       el('h3', { text: 'Made by' }),
-      el('div', { class: 'bgg-row', style: 'margin-bottom:10px' }, bggBadge(), el('small', { class: 'quiet-note', text: 'Game information comes from BoardGameGeek.' })),
+      el('div', { class: 'bgg-row', style: 'margin-bottom:10px' }, el('small', { class: 'quiet-note', text: 'Game information comes from BoardGameGeek.' })),
       el('p', {}, 'Designed by dbkungfu: ', el('a', { href: 'https://boardgamegeek.com/profile/dbkungfu', target: '_blank', rel: 'noopener noreferrer', text: 'boardgamegeek.com/profile/dbkungfu' })),
       el('p', {}, 'Check out more board game projects on my GitHub: ', el('a', { href: 'https://github.com/dbkungfu/', target: '_blank', rel: 'noopener noreferrer', text: 'github.com/dbkungfu' }))),
     el('section', { class: 'sec legal' },
@@ -1336,6 +1329,8 @@ async function renderSettings(animate = false) {
   paintSettingsTabs(tab);
   if (tab === 'backup') body.replaceChildren(...backupTab);
   else if (tab === 'about') body.replaceChildren(...aboutTab);
+  else if (tab === 'updates') body.replaceChildren(el('section', { class: 'sec' }, el('h3', { text: 'Update' }),
+    ...UPDATES.map(([ver, date, text]) => el('div', { class: 'upd-item' }, el('p', { class: 'upd-head', text: `v${ver}\u00a0\u00a0${date}` }), el('p', { text })))));
   else if (tab === 'glance') renderStats(body, S.games, statsApi, animate);
   else if (tab === 'howto') renderHowTo(body, { helper: lookupOn, onDone: () => $('#settings').close() });
   else renderKeys(body);

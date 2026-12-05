@@ -7,8 +7,8 @@ const ROWS = [
   ['View the shelf, rate games, keep plays and status, mark Cull', YES, YES],
   ['Add your own photos and videos, change a cover', YES, YES],
   ['Sample games, Restore a backup, Export everything', YES, YES],
-  ['Add a game: search BoardGameGeek or paste a link', YES, NO],
-  ['Add from a BoardGameGeek collection (username or CSV)', YES, NO],
+  ['Add a game by pasting its BoardGameGeek link', YES, NO],
+  ['Add from a BoardGameGeek collection (CSV)', YES, NO],
   ['Box cover, details and how-to videos found for you', YES, NO],
 ];
 
@@ -52,8 +52,8 @@ export function renderHowTo(body, { helper = false, onDone } = {}) {
 
     el('section', { class: 'sec' },
       el('h3', { text: 'Add games from BoardGameGeek' }),
-      el('p', { text: 'Start typing a name (from 3 letters) and pick the game, or paste its BoardGameGeek link. The details, box cover, a photo and how-to videos are fetched for you. Choose whether it goes on your shelf or the wish list.' }),
-      el('p', { text: 'To bring in a whole collection, choose "Add from a BoardGameGeek collection". Type a username (the collection must be public), or choose the CSV you download from your collection page on BoardGameGeek with "Download board games: all". The CSV also carries your ratings and play counts. Games are added at once, and "Get covers and details" fetches the pictures afterwards.' }),
+      el('p', { text: 'Paste the game\u2019s BoardGameGeek link. The details, box cover, a photo and how-to videos are fetched for you. Choose whether it goes on your shelf or the wish list.' }),
+      el('p', { text: 'To bring in a whole collection, use "Or add a whole BoardGameGeek collection" on the same Add a game page: choose the CSV you download from your collection page on BoardGameGeek with "Download board games: all". The CSV also carries your ratings and play counts. Games are added at once, and "Get covers and details" fetches the pictures afterwards.' }),
       el('p', { text: 'Your BoardGameGeek rating becomes stars like this:' }),
       kv(STARS),
       el('p', { style: 'margin-top:10px', text: 'The BoardGameGeek status decides where the game goes. Owned wins over Prev. Owned, which wins over the wish statuses:' }),
