@@ -280,6 +280,34 @@ export async function removeVideo(rec) {
   };
 }
 
+// ---- delete a game (1.49.4) --------------------------------------------------
+/** Remove the photos, videos, cover and video placements you added to a game; picture bytes are deleted too.
+ *  Returns an undo function (valid until the page closes). */
+export async function purgeGame(game) {
+  assertEditable();
+  const gone = [];
+  for (const r of [...recs.values()]) {
+    if (r.game !== game || r.deleted || !['photo', 'video', 'cover', 'place'].includes(r.kind)) continue;
+    const blob = r.kind === 'photo' || r.kind === 'cover' ? await store.get('blobs', r.key) : null;
+    const dead = { ...r, deleted: true, updated_at: nowISO() };
+    recs.set(r.key, dead);
+    await store.put('media', r.key, dead);
+    if (blob) { await store.del('blobs', r.key); dropUrl(r.key); }
+    gone.push([r, blob]);
+  }
+  if (gone.length) emit(game);
+  return async () => {
+    for (const [r, blob] of gone) {
+      if (blob) await store.put('blobs', r.key, blob);
+      const back = { ...r, updated_at: nowISO() };
+      recs.set(r.key, back);
+      await store.put('media', r.key, back);
+      dropUrl(r.key);
+    }
+    if (gone.length) emit(game);
+  };
+}
+
 // ---- hide a built-in item for good ----------------------------------------
 export async function hideBuiltIn(game, hk) {
   assertEditable();

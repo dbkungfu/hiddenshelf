@@ -1496,3 +1496,8 @@ html[data-mode='advanced'] .modebtn .ic { color: var(--glow1); }
 .upd-item:first-of-type { border-top: 0; padding-top: 0; }
 .upd-head { margin: 0 0 4px; font-weight: 700; }
 .upd-item p:last-child { margin: 0; }
+
+/* Delete this game (1.49.4): set apart at the end of the Overview tab */
+.d-delete { margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(60, 40, 20, 0.18); }
+.d-delete .btn.danger-outline { color: #a3203b; border-color: #b8324e; background: rgba(184, 50, 78, 0.08); }
+.d-delete .btn.danger-outline:hover, .d-delete .btn.danger-outline:focus-visible { background: #b8324e; color: #fff; border-color: #b8324e; }

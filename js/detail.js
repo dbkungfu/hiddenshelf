@@ -580,6 +580,7 @@ function buildBody(g, c) {
   // what comes from BGG and what does not (1.46.2): BGG's data is shown as it is; the notes are the shelf's own research
   overview.push(el('p', { class: 'd-source' }, 'Name, year, players, play time, weight, categories, mechanisms and the description come from BoardGameGeek. The notes on this page (what makes it different, replay variety, language, playing alone, rules help, similar games) are Hidden Shelf\u2019s own research, not BoardGameGeek\u2019s.'));
 
+  overview.push(deleteRow(g));
   currentFull = c;
   mountTabs([
     { id: 'overview', label: 'Overview', nodes: overview },
@@ -649,6 +650,19 @@ const slugOf = (t) => String(t || 'game').normalize('NFKD').replace(/[\u0300-\u0
 const bggPage = (g, part = '') => `https://boardgamegeek.com/boardgame/${g.bgg}/${slugOf(g.title)}${part}`;
 // a video that teaches the game; "in about 3 minutes" explainers count too (3 Minute Board Games), playthroughs and reviews do not
 const HOWTO_TITLE = /how to play|how-to-play|learn to play|rules|tutorial|teach|in (about )?\d+ minutes|explained/i;
+
+/** "Delete this game" (1.49.4): on every game page while editing is allowed. Deletes the game, its status, rating,
+ *  plays and notes, and the photos, videos and cover you added, on all your devices; Undo for a few seconds. */
+function deleteRow(g) {
+  if (isSimple()) return null;
+  return el('div', { class: 'btns d-delete' }, el('button', { class: 'btn ghost danger-outline', type: 'button', text: 'Delete this game', onclick: async () => {
+    if (!confirm(`Delete ${g.title} for good?\n\nIt goes from your shelf with its status, rating, plays and notes, and the photos, videos and cover you added. This happens on all your devices.`)) return;
+    const undoMedia = await media.purgeGame(g.id);
+    const undoGame = await status.deleteGame(g.id);
+    deps?.onRemoved?.();
+    toast(`${g.title} deleted`, 8000, { label: 'Undo', fn: async () => { await undoMedia(); await undoGame(); } });
+  } }));
+}
 
 /** Newest first by publish date; videos without a date keep their order after the dated ones (1.49.1). */
 const byNewest = (a, b) => (Date.parse(b.published) || 0) - (Date.parse(a.published) || 0);
@@ -769,12 +783,7 @@ function buildStub(g) {
           el('div', { class: 'btns bgg-row', style: 'margin-top:14px' },
             el('a', { class: 'btn ghost', href: bggUrl, target: '_blank', rel: 'noopener noreferrer', text: g.bgg ? 'Open on BoardGameGeek' : 'Find on BoardGameGeek' }),
             el('a', { class: 'btn ghost', href: ytUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Find how-to-play videos' }))),
-        isSimple() ? null : el('div', { class: 'btns' }, el('button', { class: 'btn ghost', type: 'button', text: 'Remove from my list', onclick: async () => {
-          if (!confirm(`Remove ${g.title} from your list?`)) return;
-          const undo = await status.removeWish(g.id);
-          deps?.onRemoved?.();
-          toast(`${g.title} removed`, 7000, { label: 'Undo', fn: undo });
-        } }))],
+        deleteRow(g)],
     },
     { id: 'how', label: 'How to play', nodes: basicHowTo(g) },
     { id: 'photos', label: 'Photos', nodes: [photosSection(g)], count: true },

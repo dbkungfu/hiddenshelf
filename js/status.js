@@ -238,17 +238,21 @@ export async function setInfo(id, info) {
   emit([id]);
 }
 
-/** Remove a placeholder. Returns an undo function. */
-export async function removeWish(id) {
+/** True if this game was deleted (1.49.4: any game, not only the ones you added). */
+export const isDeleted = (id) => !!map.get(id)?.deleted;
+
+/** Delete a game for good (1.49.4): its status, rating, plays and notes go, on every device (a small tombstone
+ *  record syncs the removal). Works for games from the game data and games you added. Returns an undo function. */
+export async function deleteGame(id) {
   assertEditable();
-  const prev = map.get(id);
-  if (!prev) return async () => {};
-  const dead = { ...prev, deleted: true, updated_at: nowISO() };
+  const prev = map.get(id) || null;
+  const dead = { ...(prev || { status: statusOf(id), date: '', note: '' }), deleted: true, updated_at: nowISO() };
   map.set(id, dead);
   await store.put('status', id, dead);
   emit([id]);
   return async () => {
-    const back = { ...prev, updated_at: nowISO() };
+    const back = { ...(prev || { status: dead.status, date: '', note: '' }), updated_at: nowISO() };
+    delete back.deleted;
     map.set(id, back);
     await store.put('status', id, back);
     emit([id]);

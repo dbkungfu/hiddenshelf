@@ -116,10 +116,12 @@ let wishSig = '';
 /** Rebuild the game list when wish placeholders were added, edited or removed. Returns true if it changed. */
 function syncWishGames() {
   const rows = status.placeholders();
-  const sig = rows.map(([id, r]) => `${id}|${r.status === 'wish' ? 'w' : ''}|${r.title}|${r.bgg || ''}|${r.info ? JSON.stringify(r.info).length : 0}`).join('\n');
+  const gone = S.base.filter((g) => status.isDeleted(g.id)).map((g) => g.id);    // deleted games from the game data (1.49.4)
+  const sig = gone.join(',') + '\n' + rows.map(([id, r]) => `${id}|${r.status === 'wish' ? 'w' : ''}|${r.title}|${r.bgg || ''}|${r.info ? JSON.stringify(r.info).length : 0}`).join('\n');
   if (sig === wishSig) return false;
   wishSig = sig;
-  S.games = [...S.base, ...rows.map(([id, r]) => wishGame(id, r))];
+  const out = new Set(gone);
+  S.games = [...S.base.filter((g) => !out.has(g.id)), ...rows.map(([id, r]) => wishGame(id, r))];
   S.byId = new Map(S.games.map((g) => [g.id, g]));
   return true;
 }
@@ -1172,6 +1174,7 @@ function renderKeys(body) {
 const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'], ['howto', 'How to use'], ['keys', 'Shortcuts'], ['about', 'About'], ['updates', 'Update']];
 /** News for the Update tab (1.49.2), newest first: [version, date, text]. Keep each one short. */
 const UPDATES = [
+  ['1.49.4', '5/dec/2026', 'Any game can now be deleted: open it and use Delete this game at the bottom of its Overview tab. Its photos and videos go with it.'],
   ['1.49.3', '5/dec/2026', 'Add a game now takes a BoardGameGeek link only, and a whole collection comes from your BGG CSV on the same page. Searching by name and reading a collection by username are removed.'],
   ['1.49.2', '5/dec/2026', 'Hidden Shelf will not use the official BoardGameGeek API. Sadly, the forum post about it was removed by a BGG moderator with a request not to keep promoting it, so the "Powered by BGG" logo has been removed. Adding a game by its BGG link and importing your BGG collection work as before.'],
 ];
