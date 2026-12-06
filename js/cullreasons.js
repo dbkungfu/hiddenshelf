@@ -12,6 +12,7 @@ export const REASONS = [
   'The dice hate me',
   'Impulse buy at 2 a.m.',
   'A better game does the same job',
+  'The app packs itself away',
   'It was a gift (thanks, but no)',
   'My wallet needs a hug',
   'Fell out of love with it',

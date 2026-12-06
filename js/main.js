@@ -1183,25 +1183,15 @@ function renderKeys(body) {
 
 // ---- the menu: one window with tabs ----
 const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'], ['howto', 'How to use'], ['keys', 'Shortcuts'], ['about', 'About'], ['updates', 'Update']];
-/** News for the Update tab (1.49.2), newest first: [version, date, text]. Keep each one short. */
+/** News for the Update tab (1.49.2), newest first: [version, date, text]. Keep each one short, and only the latest 5
+ *  (1.53.4): drop the oldest when adding one. The full history is in CHANGELOG.md. */
+const UPDATES_MAX = 5;
 const UPDATES = [
+  ['1.53.4', '6/dec/2026', 'A new cull reason: The app packs itself away. This Update list now shows the latest 5 changes.'],
   ['1.53.2', '6/dec/2026', 'Similar tab: a game added without BoardGameGeek details (for example from a collection file) gets a Get details button, so it can be compared with your other games.'],
   ['1.53.1', '6/dec/2026', 'Similar tab: each game shows its box cover, name and one short line. Point at it for the details.'],
   ['1.53.0', '6/dec/2026', 'Similar tab rebuilt: Plays like lists the closest games you own by mechanisms, weight, players and length, and says what they share. Same feel keeps the researched picks, now with both sides of the comparison.'],
   ['1.52.0', '6/dec/2026', 'Apps tab gets icons: each link is a coloured icon tile with its name and one short line (the full description shows when you point at it). Icons for the two groups, the BoardGameGeek platforms and the Match / Check marks.'],
-  ['1.51.2', '6/dec/2026', 'The sample games now include a few Apps tab links (Sky Team, Tag Team, Compile: Main 1, Magical Athlete). Find apps skips store apps that only share the name.'],
-  ['1.51.1', '6/dec/2026', 'Game page tabs: Apps now comes before Photos.'],
-  ['1.51.0', '6/dec/2026', 'Apps tab: links are grouped into Play digitally (no physical game needed) and Companion (use with the physical game, such as scorers, trackers and required apps). Tap → on a card to move it to the other group.'],
-  ['1.50.2', '6/dec/2026', 'Apps tab: link cards are readable on the light game page too.'],
-  ['1.50.1', '6/dec/2026', 'Fix: box covers and the shelf disappeared in 1.50.0 (a style for the new Apps tab clashed with the page itself).'],
-  ['1.50.0', '6/dec/2026', 'New Apps tab on every game page: digital versions (Board Game Arena, Steam, App Store), companion apps and fan-made versions. Paste a link, or press Find apps for suggestions to add.'],
-  ['1.49.8', '5/dec/2026', 'Videos you add yourself now show how old they are (the date comes from the video’s YouTube page).'],
-  ['1.49.7', '5/dec/2026', 'Carousel: long game names on the side of the boxes are 30% smaller, so more of the name fits.'],
-  ['1.49.6', '5/dec/2026', 'Game page: the Videos tab now comes before Photos.'],
-  ['1.49.5', '5/dec/2026', 'Carousel: bigger game boxes and a smaller game title. Solo Gaming Spotlight added to the YouTube channels used for videos.'],
-  ['1.49.4', '5/dec/2026', 'Any game can now be deleted: open it and use Delete this game at the bottom of its Overview tab. Its photos and videos go with it.'],
-  ['1.49.3', '5/dec/2026', 'Add a game now takes a BoardGameGeek link only, and a whole collection comes from your BGG CSV on the same page. Searching by name and reading a collection by username are removed.'],
-  ['1.49.2', '5/dec/2026', 'Hidden Shelf will not use the official BoardGameGeek API. Sadly, the forum post about it was removed by a BGG moderator with a request not to keep promoting it, so the "Powered by BGG" logo has been removed. Adding a game by its BGG link and importing your BGG collection work as before.'],
 ];
 let settingsTab = 'backup';
 function paintSettingsTabs(tab) {
@@ -1358,7 +1348,7 @@ async function renderSettings(animate = false) {
   if (tab === 'backup') body.replaceChildren(...backupTab);
   else if (tab === 'about') body.replaceChildren(...aboutTab);
   else if (tab === 'updates') body.replaceChildren(el('section', { class: 'sec' }, el('h3', { text: 'Update' }),
-    ...UPDATES.map(([ver, date, text]) => el('div', { class: 'upd-item' }, el('p', { class: 'upd-head', text: `v${ver}\u00a0\u00a0${date}` }), el('p', { text })))));
+    ...UPDATES.slice(0, UPDATES_MAX).map(([ver, date, text]) => el('div', { class: 'upd-item' }, el('p', { class: 'upd-head', text: `v${ver}\u00a0\u00a0${date}` }), el('p', { text })))));
   else if (tab === 'glance') renderStats(body, S.games, statsApi, animate);
   else if (tab === 'howto') renderHowTo(body, { helper: lookupOn, onDone: () => $('#settings').close() });
   else renderKeys(body);
