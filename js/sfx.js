@@ -107,6 +107,26 @@ const SOUNDS = {
     }
   },
   tick(t) { burst(t, 0.05, { from: 2600, to: 1800, q: 3, peak: 0.2, attack: 0.004 }); },
+  // What should we play? (1.54.0): a whoosh and a low drone that rise while the ring of covers spins, with a click each
+  // time a cover passes the front (`ticks`, ms); `end` (ms) is when the ring stops
+  spin(t, { ticks = [], end = 4000 } = {}) {
+    const d = end / 1000;
+    burst(t, d, { from: 220, to: 3400, q: 0.8, peak: 0.14, attack: d * 0.92 });
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(55, t); o.frequency.exponentialRampToValueAtTime(110, t + d);
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass';
+    f.frequency.setValueAtTime(180, t); f.frequency.exponentialRampToValueAtTime(1100, t + d);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + d * 0.85); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.06);
+    o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.1);
+    ticks.forEach((ms) => burst(t + ms / 1000, 0.04, { from: 2200 + Math.random() * 1400, to: 1400, q: 3, peak: 0.15, attack: 0.003 }));
+  },
+  // the reveal: a deep cinematic boom with a bright crack and a long low tail
+  impact(t) {
+    thud(t, { peak: 1, from: 92, to: 26, dur: 1.4 });
+    burst(t, 1.0, { from: 2800, to: 110, type: 'lowpass', q: 0.6, peak: 0.34, attack: 0.004 });
+    burst(t, 0.22, { from: 6400, to: 2400, q: 0.9, peak: 0.17, attack: 0.002 });
+  },
 };
 
 /** Play one of the sounds above, if sound is on. */

@@ -28,6 +28,7 @@ import { isSimple, setMode, onMode } from './mode.js';
 import { stamp } from './stamp.js';
 import { renderStats } from './stats.js';
 import { initPeek } from './peek.js';
+import { playPick, stopPick } from './pickstage.js';
 
 // ---------------------------------------------------------------------------
 // state
@@ -1008,94 +1009,72 @@ function goToGame(id) {
 // ---------------------------------------------------------------------------
 // pick a game to play
 // ---------------------------------------------------------------------------
+// "What should we play?" (1.54.0): a full-screen stage. The choices sit on top; Roll the dice plays a short film in
+// pickstage.js (a spinning ring of covers, then a dramatic reveal). "Not tonight" leaves a game out for 8 hours.
+const pickVeto = new Map();                       // game id -> when it was turned down
+const VETO_MS = 8 * 3600 * 1000;
+$('#pick').addEventListener('close', () => { stopPick(); $('#pick').classList.remove('picked'); });
 $('#pickBtn').addEventListener('click', () => {
   const body = $('#pickBody');
   const state = { players: '', minutes: '', band: '', coop: false };
-  const result = el('div', { class: 'pick-out', 'aria-live': 'polite' });
+  const stage = el('div', { class: 'pk-stage' });
   const opt = (label, key, val) => {
     const b = el('button', { type: 'button', class: 'chip', 'aria-pressed': String(state[key] === val), text: label, onclick: () => { state[key] = val; $$(`[data-k="${key}"]`, body).forEach((x) => x.setAttribute('aria-pressed', String(x === b))); } });
     b.dataset.k = key; return b;
   };
   const group = (title, key, opts) => el('div', { class: 'field' }, el('span', { class: 'lbl', text: title }), el('div', { class: 'opts' }, opts.map(([l, v]) => opt(l, key, v))));
   let rolling = false;
-  const show = (g, pool) => {
-    const img = el('img', { alt: '', src: g.ph });
-    images.getUrl('cover', g).then((u) => { if (u) img.src = u; });
-    // the cover, the title and the main button all lead to the game's page
-    const openIt = () => {
-      $('#pick').close();
-      S.tab = 'owned';
-      goToGame(g.id);
-      const i = S.list.findIndex((x) => x.id === g.id);
-      if (i >= 0) openFromWall(i, null);
-    };
-    result.replaceChildren(el('div', { class: 'pick-result pop' },
-      el('button', { type: 'button', class: 'pick-art', 'aria-label': `Open ${g.title}`, onclick: openIt }, img),
-      el('div', {},
-        el('h3', {}, el('button', { type: 'button', class: 'pick-title', text: g.title, onclick: openIt })),
-        el('p', { style: 'margin:0 0 12px;color:var(--smoke)', text: `${playersText(g.players)}, ${fmtRange(g.minutes[0], g.minutes[1])} min, ${detail.weightWord(g.weight).toLowerCase()}. ${pool.length > 1 ? `${pool.length - 1} other${pool.length > 2 ? 's' : ''} also fit.` : 'The only one that fits.'}` }),
-        el('div', { class: 'btns' },
-          el('button', { class: 'btn accent', type: 'button', text: 'Open game page', onclick: openIt }),
-          el('button', { class: 'btn ghost', type: 'button', text: 'Pick another', onclick: () => find(true) })))));
+  const open = (g) => {
+    $('#pick').close();
+    S.tab = 'owned';
+    goToGame(g.id);
+    const i = S.list.findIndex((x) => x.id === g.id);
+    if (i >= 0) openFromWall(i, null);
   };
-  /** The dice are thrown: covers flicker past like a slot machine and slow down, two dice tumble, and the pick lands with a thump. */
-  const roll = (g, pool) => new Promise((resolve) => {
-    const rnd = Math.random;
-    const reel = el('img', { class: 'rimg', alt: '', src: g.ph });
-    const tray = el('div', { class: 'dice-tray' }), slots = [el('span', { class: 'dslot' }), el('span', { class: 'dslot' })];
-    tray.append(...slots);
-    result.replaceChildren(el('div', { class: 'pick-roll' }, el('div', { class: 'reel' }, reel), tray));
-    const ticks = []; let at = 0, gap = 55;
-    while (at < 1500) { ticks.push(Math.round(at)); at += gap; gap *= 1.14; }
-    const end = Math.round(at);
-    const face = (final) => slots.forEach((sl) => sl.replaceChildren(die(30, rnd, final ? 1 + Math.floor(rnd() * 6) : 0).node));
-    face(false);
-    slots.forEach((sl, k) => {          // each die bounces a few times, lower each time, while it spins
-      const kf = [{ transform: 'translateY(0) rotate(0deg)' }];
-      const bounces = 5;
-      for (let i = 0; i < bounces; i++) {
-        const h = 46 * Math.pow(0.5, i) * (k ? 0.85 : 1), r0 = (i / bounces) * 600 * (k ? -1 : 1), r1 = ((i + 0.5) / bounces) * 600 * (k ? -1 : 1);
-        kf.push({ transform: `translateY(${-h}px) rotate(${r1}deg)`, easing: 'ease-in' }, { transform: `translateY(0) rotate(${((i + 1) / bounces) * 600 * (k ? -1 : 1)}deg)`, easing: 'ease-out' });
-        void r0;
-      }
-      sl.animate(kf, { duration: end, easing: 'linear' });
-    });
-    ticks.forEach((ms) => setTimeout(() => {
-      const other = pool[Math.floor(rnd() * pool.length)];
-      reel.src = other.ph || g.ph;
-      face(false);
-    }, ms));
-    sfx('roll', { ticks, end });
-    setTimeout(() => {
-      reel.src = g.ph; face(true);
-      reel.parentElement.classList.add('landed');
-      confetti(reel.parentElement, { count: 60 });
-      setTimeout(resolve, 520);
-    }, end);
-  });
-  const find = async (another) => {
+  const find = async () => {
     if (rolling) return;
-    let pool = S.games.filter((g) => status.statusOf(g.id) === 'owned' && !status.isCull(g.id));      // never suggests a game on its way out
+    const now = Date.now();
+    let pool = S.games.filter((g) => status.statusOf(g.id) === 'owned' && !status.isCull(g.id)        // never suggests a game on its way out
+      && !(now - (pickVeto.get(g.id) || 0) < VETO_MS));
     if (state.players) pool = pool.filter((g) => g.players[0] <= +state.players && g.players[1] >= +state.players);
     if (state.minutes) pool = pool.filter((g) => g.minutes[1] <= +state.minutes);
     if (state.band) pool = pool.filter((g) => g.weight >= BANDS[state.band][0] && g.weight < BANDS[state.band][1]);
     if (state.coop) pool = pool.filter((g) => g.mechanisms.includes('Cooperative Game'));
-    if (!pool.length) { result.replaceChildren(el('p', { class: 'quiet', style: 'color:var(--smoke)', text: 'Nothing on your shelf fits. Try more time, or leave a choice on Any.' })); return; }
+    $('#pick').classList.add('picked');
+    if (!pool.length) {
+      stage.replaceChildren(el('div', { class: 'pk-empty' }, el('p', { text: 'Nothing on your shelf fits.' }), el('p', { class: 'quiet', text: 'Try more time, or leave a choice on Any.' }),
+        el('button', { class: 'btn ghost', type: 'button', text: 'Change choices', onclick: () => { $('#pick').classList.remove('picked'); stage.replaceChildren(); } })));
+      return;
+    }
     const alt = pool.filter((g) => g.id !== S.lastPick);
     const g = (alt.length ? alt : pool)[Math.floor(Math.random() * (alt.length || pool.length))];
     S.lastPick = g.id;
-    if (fxOn() && pool.length > 1) { rolling = true; await roll(g, pool); rolling = false; }
-    show(g, pool);
+    rolling = true;
+    try {
+      await playPick(stage, {
+        g, pool,
+        coverOf: (x) => images.getUrl('cover', x),
+        meta: [playersText(g.players), g.minutes?.[1] ? `${fmtRange(g.minutes[0], g.minutes[1])} min` : '', g.weight > 0 ? detail.weightWord(g.weight) : ''].filter(Boolean).join(' · '),
+        fits: pool.length > 1 ? `${pool.length - 1} other${pool.length > 2 ? 's' : ''} would fit too` : 'The only one that fits',
+        onOpen: () => open(g),
+        onAgain: () => find(),
+        onChange: () => { $('#pick').classList.remove('picked'); stage.replaceChildren(); },
+        onVeto: pool.length > 1 ? () => { pickVeto.set(g.id, Date.now()); toast(`${g.title} is out for tonight`, 2500); find(); } : null,
+      });
+    } finally { rolling = false; }
   };
+  const go = el('button', { class: 'btn accent pk-go', type: 'button', onclick: () => find() }, icon('played'), el('span', { text: 'Roll the dice' }));
   body.replaceChildren(
-    el('div', { class: 'grid2' },
-      group('Players', 'players', [['Any', ''], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5+', '5']]),
-      group('Time', 'minutes', [['Any', ''], ['30 min', '30'], ['1 hour', '60'], ['2 hours', '120']])),
-    el('div', { class: 'grid2' },
-      group('Weight', 'band', [['Any', ''], ['Light', 'light'], ['Medium', 'medium'], ['Heavy', 'heavy']]),
-      group('Style', 'coop', [['Any', false], ['Co-op only', true]])),
-    el('div', { class: 'btns' }, el('button', { class: 'btn accent', type: 'button', text: 'Find a game', onclick: () => find(false) })),
-    result);
+    el('div', { class: 'pk-setup' },
+      el('div', { class: 'grid2' },
+        group('Players', 'players', [['Any', ''], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5+', '5']]),
+        group('Time', 'minutes', [['Any', ''], ['30 min', '30'], ['1 hour', '60'], ['2 hours', '120']])),
+      el('div', { class: 'grid2' },
+        group('Weight', 'band', [['Any', ''], ['Light', 'light'], ['Medium', 'medium'], ['Heavy', 'heavy']]),
+        group('Style', 'coop', [['Any', false], ['Co-op only', true]])),
+      go),
+    stage);
+  $('#pick').style.removeProperty('--pk-c1');
   $('#pick').showModal();
 });
 
@@ -1187,11 +1166,11 @@ const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'],
  *  (1.53.4): drop the oldest when adding one. The full history is in CHANGELOG.md. */
 const UPDATES_MAX = 5;
 const UPDATES = [
-  ['1.53.4', '6/dec/2026', 'A new cull reason: The app packs itself away. This Update list now shows the latest 5 changes.'],
-  ['1.53.2', '6/dec/2026', 'Similar tab: a game added without BoardGameGeek details (for example from a collection file) gets a Get details button, so it can be compared with your other games.'],
-  ['1.53.1', '6/dec/2026', 'Similar tab: each game shows its box cover, name and one short line. Point at it for the details.'],
-  ['1.53.0', '6/dec/2026', 'Similar tab rebuilt: Plays like lists the closest games you own by mechanisms, weight, players and length, and says what they share. Same feel keeps the researched picks, now with both sides of the comparison.'],
-  ['1.52.0', '6/dec/2026', 'Apps tab gets icons: each link is a coloured icon tile with its name and one short line (the full description shows when you point at it). Icons for the two groups, the BoardGameGeek platforms and the Match / Check marks.'],
+  ['1.55.3', '6/dec/2026', 'What should we play?: the box keeps turning at an even pace right up to the landing, without the long slow crawl or the glowing oval behind it.'],
+  ['1.55.2', '6/dec/2026', 'What should we play?: the spinning box shows your real box covers, each at its own shape, blurred until it slows down.'],
+  ['1.55.1', '6/dec/2026', 'What should we play?: the spin is calmer, the box lands right where it stays as everything appears around it, and the black bars are gone.'],
+  ['1.55.0', '6/dec/2026', 'What should we play?: one box now spins on the spot like a figure skater, throwing fire sparks, a blur of covers that slows, sharpens into tonight’s game and lands.'],
+  ['1.54.0', '6/dec/2026', 'What should we play? is now a little film: a ring of your covers spins under a spotlight, then the pick lands with a flash, rays and its name in lights. Not tonight leaves a game out for the evening.'],
 ];
 let settingsTab = 'backup';
 function paintSettingsTabs(tab) {
