@@ -1176,6 +1176,7 @@ function renderKeys(body) {
 const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'], ['howto', 'How to use'], ['keys', 'Shortcuts'], ['about', 'About'], ['updates', 'Update']];
 /** News for the Update tab (1.49.2), newest first: [version, date, text]. Keep each one short. */
 const UPDATES = [
+  ['1.52.0', '6/dec/2026', 'Apps tab gets icons: each link is a coloured icon tile with its name and one short line (the full description shows when you point at it). Icons for the two groups, the BoardGameGeek platforms and the Match / Check marks.'],
   ['1.51.2', '6/dec/2026', 'The sample games now include a few Apps tab links (Sky Team, Tag Team, Compile: Main 1, Magical Athlete). Find apps skips store apps that only share the name.'],
   ['1.51.1', '6/dec/2026', 'Game page tabs: Apps now comes before Photos.'],
   ['1.51.0', '6/dec/2026', 'Apps tab: links are grouped into Play digitally (no physical game needed) and Companion (use with the physical game, such as scorers, trackers and required apps). Tap → on a card to move it to the other group.'],

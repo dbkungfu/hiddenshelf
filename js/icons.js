@@ -42,6 +42,20 @@ const ICONS = {
   unlock: '<rect x="5" y="10.5" width="14" height="10" rx="2.4"/><path d="M8 10.5V8a4 4 0 0 1 7.6-1.7"/>',
   star: '<path d="M12 3.7l2.55 5.35 5.85.8-4.25 4.1 1.05 5.85L12 17.05 6.8 19.8l1.05-5.85L3.6 9.85l5.85-.8z" stroke-linejoin="round"/>',
   tag: '<path d="M4 4h6.6l9 9a1.4 1.4 0 0 1 0 2l-4.6 4.6a1.4 1.4 0 0 1-2 0L4 10.6z"/>',
+  // Apps tab (1.52.0): plain pictograms of how you play, not anyone's logo
+  app_browser: '<rect x="3" y="4.5" width="18" height="15" rx="2.4"/><path d="M3 8.8h18"/><circle cx="5.9" cy="6.65" r="0.6" fill="currentColor" stroke="none"/><circle cx="8" cy="6.65" r="0.6" fill="currentColor" stroke="none"/><g transform="translate(7.4 9.9) scale(.38)">' + MEEPLE.replace(/<(circle|path)/g, '<$1 vector-effect="non-scaling-stroke"') + '</g>',
+  app_gamepad: '<path d="M7 8h10a4.5 4.5 0 0 1 4.3 5.8l-1 3.4a2.4 2.4 0 0 1-4.1.9L14.4 16H9.6l-1.8 2.1a2.4 2.4 0 0 1-4.1-.9l-1-3.4A4.5 4.5 0 0 1 7 8z"/><path d="M7.6 10.6v3.4M5.9 12.3h3.4"/><circle cx="15.7" cy="11.4" r="0.9" fill="currentColor" stroke="none"/><circle cx="17.5" cy="13.3" r="0.9" fill="currentColor" stroke="none"/>',
+  app_phone: '<rect x="6.5" y="2.8" width="11" height="18.4" rx="2.4"/><path d="M10.6 5.3h2.8"/><rect x="9" y="9.6" width="6" height="6" rx="1.3"/><circle cx="10.9" cy="11.5" r="0.6" fill="currentColor" stroke="none"/><circle cx="13.1" cy="13.7" r="0.6" fill="currentColor" stroke="none"/>',
+  app_cube: '<path d="M12 3.5l7.5 4.2v8.6L12 20.5l-7.5-4.2V7.7z"/><path d="M4.5 7.7L12 12l7.5-4.3M12 12v8.5"/><circle cx="12" cy="7.8" r="0.75" fill="currentColor" stroke="none"/><circle cx="8.2" cy="14.3" r="0.75" fill="currentColor" stroke="none"/><circle cx="15.8" cy="12.8" r="0.75" fill="currentColor" stroke="none"/><circle cx="15.8" cy="15.8" r="0.75" fill="currentColor" stroke="none"/>',
+  app_table: '<path d="M6 7h12l3 11H3z"/><path d="M4.4 12.5h15.2M10 7l-1.2 11M14 7l1.2 11"/>',
+  app_card: '<rect x="4" y="3.5" width="16" height="17" rx="2.4"/><path d="M8 8.2h8M8 12h8M8 15.8h5"/>',
+  app_fan: '<path d="M7.6 7.2L3 12l4.6 4.8M16.4 7.2L21 12l-4.6 4.8"/><path d="M12 16.2s-3.2-1.9-3.2-4.3a1.75 1.75 0 0 1 3.2-1 1.75 1.75 0 0 1 3.2 1c0 2.4-3.2 4.3-3.2 4.3z"/>',
+  app_link: '<path d="M10 14a3.5 3.5 0 0 0 5 0l3.5-3.5a3.5 3.5 0 0 0-5-5L12.2 7"/><path d="M14 10a3.5 3.5 0 0 0-5 0l-3.5 3.5a3.5 3.5 0 0 0 5 5l1.3-1.5"/>',
+  grp_digital: '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/><path d="M10.3 7.9v5.2l4.4-2.6z" fill="currentColor" stroke="none"/>',
+  grp_companion: '<rect x="2.8" y="4.6" width="8" height="14.8" rx="1.8"/><path d="M5.6 7h2.4"/><rect x="13" y="9.2" width="8.2" height="8.2" rx="1.8"/><circle cx="15.4" cy="11.6" r="0.8" fill="currentColor" stroke="none"/><circle cx="18.8" cy="15" r="0.8" fill="currentColor" stroke="none"/>',
+  conf_ok: '<path d="M5 12.6l4.2 4.2L19 7.2"/>',
+  conf_q: '<path d="M9.3 9.2a2.8 2.8 0 1 1 3.9 2.6c-.8.4-1.2 1-1.2 1.8v.6"/><circle cx="12" cy="17.4" r="0.9" fill="currentColor" stroke="none"/>',
+  swap: '<path d="M4.5 8.5h14l-3.2-3.2M19.5 15.5h-14l3.2 3.2"/>',
 };
 
 const NS = 'http://www.w3.org/2000/svg';
