@@ -921,7 +921,7 @@ dialog.sheet.wide { width: min(720px, calc(100vw - 24px)); }
 }
 .x svg { width: 16px; height: 16px; }
 .x:hover { background: #c4455f; border-color: transparent; }
-.ptile:hover .x, .ptile:focus-within .x, .vitem:hover .x, .vitem:focus-within .x, .x:focus-visible { opacity: 1; }
+.ptile:hover .x, .ptile:focus-within .x, .vitem:hover .x, .vitem:focus-within .x, .appitem:hover .x, .appitem:focus-within .x, .x:focus-visible { opacity: 1; }
 @media (hover: none) { .x { opacity: 0.92; } }
 .pdrop {
   display: grid; place-content: center; justify-items: center; gap: 4px; aspect-ratio: 4 / 3; padding: 12px; text-align: center; cursor: pointer;
@@ -933,6 +933,36 @@ dialog.sheet.wide { width: min(720px, calc(100vw - 24px)); }
 .pdrop span { font-weight: 600; }
 .pdrop small { color: var(--smoke); font-size: 12.5px; max-width: 18ch; }
 .vitem { position: relative; min-width: 0; }
+/* Apps tab (1.50.0) */
+.applist { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.appitem { position: relative; min-width: 0; }
+.applink { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; row-gap: 2px; align-items: center; min-width: 0;
+  padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--chalk) 5%, transparent); color: var(--chalk); text-decoration: none;
+  transition: border-color 160ms, background 160ms; }
+.applink:hover, .applink:focus-visible { border-color: var(--glow1); background: color-mix(in srgb, var(--chalk) 10%, transparent); outline: none; }
+.applink .tag { grid-row: 1 / 3; align-self: center; font-size: 11.5px; font-weight: 600; letter-spacing: 0.02em; padding: 3px 9px; border-radius: 999px;
+  background: color-mix(in srgb, var(--chalk) 10%, transparent); white-space: nowrap; }
+.applink .tag.k-bga { background: rgba(233, 180, 76, 0.22); }
+.applink .tag.k-steam, .applink .tag.k-tts { background: rgba(102, 192, 244, 0.2); }
+.applink .tag.k-ios, .applink .tag.k-android { background: rgba(140, 220, 160, 0.2); }
+.applink .tag.k-fan { background: rgba(196, 140, 255, 0.22); }
+.applink .at { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.applink small { color: var(--smoke); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.addapp .appname { flex: 0 1 180px; }
+.appgroup + .appgroup { margin-top: 18px; }
+.appgroup h4 { margin: 0 0 10px; font-size: 15px; }
+.appgroup h4 small { color: var(--smoke); font-weight: 400; font-size: 13px; }
+.usebtn { position: absolute; right: 8px; bottom: 6px; font: inherit; font-size: 11.5px; color: var(--smoke); background: none; border: 0; padding: 2px 4px; cursor: pointer; opacity: 0; transition: opacity 140ms; }
+.usebtn:hover { color: var(--glow1); }
+.appitem:hover .usebtn, .appitem:focus-within .usebtn, .usebtn:focus-visible { opacity: 1; }
+@media (hover: none) { .usebtn { opacity: 0.85; } }
+.appfind { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); display: grid; gap: 12px; }
+.appbgg { margin: 0; }
+.appsugs { display: grid; gap: 10px; }
+.appsug { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; }
+.appsug .conf { font-size: 12px; color: var(--smoke); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; }
+.appsug .conf.sure { color: var(--glow1); border-color: rgba(233, 180, 76, 0.5); }
+@media (max-width: 760px) { .appsug { grid-template-columns: minmax(0, 1fr) auto; } .appsug .conf { display: none; } .addapp .appname { flex: 1; } }
 .addvideo { display: flex; gap: 10px; margin-top: 18px; max-width: 580px; }
 .addvideo input { flex: 1; font: inherit; color: var(--chalk); background: rgba(32, 28, 44, 0.9); border: 1px solid var(--line); border-radius: 999px; padding: 9px 16px; min-width: 0; }
 .addvideo input:focus { outline: none; border-color: var(--glow1); }

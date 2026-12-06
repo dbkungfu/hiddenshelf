@@ -124,6 +124,50 @@
     {
       "handle": "@SoloGamingSpotlight",
       "name": "Solo Gaming Spotlight"
+    },
+    {
+      "handle": "@TheDiscriminatingGamer",
+      "name": "The Discriminating Gamer"
+    },
+    {
+      "handle": "@BoardGameCasualChannel",
+      "name": "Board Game Casual"
+    },
+    {
+      "handle": "@TheCardboardHerald",
+      "name": "The Cardboard Herald"
+    },
+    {
+      "handle": "@meeple",
+      "name": "Man vs Meeple"
+    },
+    {
+      "handle": "@TrueSoloStudios",
+      "name": "True Solo Studios"
+    },
+    {
+      "handle": "@GamingRulesVideos",
+      "name": "Gaming Rules!"
+    },
+    {
+      "handle": "@HowToTeachTabletop",
+      "name": "How To Teach"
+    },
+    {
+      "handle": "@peakyboardgamer",
+      "name": "Peaky Boardgamer"
+    },
+    {
+      "handle": "@TheRulesGirl",
+      "name": "The Rules Girl"
+    },
+    {
+      "handle": "@NoPunIncluded",
+      "name": "No Pun Included"
+    },
+    {
+      "handle": "@RickyRoyal",
+      "name": "Ricky Royal"
     }
   ]
 }

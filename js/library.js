@@ -4,6 +4,7 @@
 import * as store from './store.js';
 import * as images from './images.js';
 import * as status from './status.js';
+import * as media from './media.js';
 import { SCHEMA_VERSION } from './version.js';
 
 let local = null;
@@ -33,6 +34,8 @@ export async function loadSample(onProgress = () => {}) {
   await status.importRecords((await get('statuses.json')).statuses, 'replace');          // every game Owned, with a rating of 3 to 5 stars
   onProgress('Loading box covers…', 0.4);
   await images.importPack(await get('covers.pack.json'));       // covers only: the BGG photo on a game page is shown straight from BGG (1.46.2)
+  onProgress('Adding app links…', 0.9);
+  try { await media.importExport(await get('media.json'), 'merge'); } catch { /* an older sample without app links */ }   // Apps tab links (1.51.2)
   onProgress('Done', 1);
   return { count: lib.index.games.length };
 }

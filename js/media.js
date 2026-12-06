@@ -5,6 +5,9 @@
 //   photo : { key, kind:'photo', game, id, w, h, name, added_at, updated_at, deleted? }   image bytes live in "blobs"
 //   video : { key, kind:'video', game, id (YouTube id), url, title, channel, added_at, updated_at, deleted? }
 //   hide  : { key, kind:'hide',  game, hk ('gallery' or 'v:<id>'), hidden:true, updated_at }
+//   app   : { key, kind:'app',   game, app_kind ('bga','steam','ios','android','tts','tabletopia','vgg','fan','web'), url, title, note,
+//           use ('digital' | 'companion', 1.51.0), added_at, updated_at, deleted? }   digital versions, companion and fan-made apps (1.50.0). Older app versions
+//           keep these records untouched when they merge and save, so no file format change was needed.
 // Removals keep a small tombstone (deleted:true) so a removal made on one device
 // reaches the other device when you import, newest change winning.
 import * as store from './store.js';
@@ -32,6 +35,77 @@ const active = (kind, game) => [...recs.values()]
   .sort((a, b) => (a.added_at < b.added_at ? -1 : 1));
 export const photos = (game) => active('photo', game);
 export const videos = (game) => active('video', game);
+export const apps = (game) => active('app', game);
+
+// ---- apps (1.50.0) -----------------------------------------------------------
+/** What kind of link this is, from its address (you can still add any web address). */
+export function appKindOf(url) {
+  let h = '';
+  try { h = new URL(url).hostname.replace(/^www\./, ''); } catch { return 'web'; }
+  if (/boardgamearena\.com$/.test(h)) return 'bga';
+  if (h === 'steamcommunity.com') return 'tts';
+  if (/steampowered\.com$/.test(h)) return 'steam';
+  if (h === 'apps.apple.com' || h === 'itunes.apple.com') return 'ios';
+  if (h === 'play.google.com') return 'android';
+  if (/tabletopia\.com$/.test(h)) return 'tabletopia';
+  if (/videogamegeek\.com$/.test(h)) return 'vgg';
+  if (/github\.(com|io)$/.test(h) || /gitlab\.com$/.test(h) || /itch\.io$/.test(h)) return 'fan';
+  return 'web';
+}
+const normUrl = (u) => String(u || '').trim().replace(/^http:/, 'https:').replace(/\/+$/, '').toLowerCase();
+const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
+// How you use it (1.51.0): play without the physical game, or use with it. Same rules as lookup._use() on the helper.
+const DIGITAL_STRONG = /clone|implementation|digital (version|adaptation)|play(ed)? online|online (version|game)|ai opponent|vs\.? ai|multiplayer|single.?player/i;
+const COMPANION = /scor(e|ing)|counter|\btrack|companion|helper|assistant|player ?aid|reference|gallery|timer|scenario|campaign|solver|database|\bdb\b|creator|generator|randomi[sz]er|viewer|rules? (reference|helper)|setup|calculator|journal|narrat|soundtrack|print/i;
+export function guessUse(kind, text) {
+  if (['bga', 'steam', 'tts', 'tabletopia', 'vgg'].includes(kind)) return 'digital';
+  if (DIGITAL_STRONG.test(text || '')) return 'digital';
+  return COMPANION.test(text || '') ? 'companion' : 'digital';
+}
+/** The use shown for a saved link: the one set (by Find apps or by you), else a guess from its name and note. */
+export const useOf = (rec) => rec.use || guessUse(rec.app_kind, `${rec.title} ${rec.note || ''}`);
+
+export async function setAppUse(rec, use) {
+  assertEditable();
+  const cur = recs.get(rec.key);
+  if (!cur || cur.deleted || cur.use === use) return;
+  const next = { ...cur, use, updated_at: nowISO() };
+  recs.set(rec.key, next);
+  await store.put('media', rec.key, next);
+  emit(rec.game);
+}
+export const appRec = (game, url) => apps(game).find((r) => normUrl(r.url) === normUrl(url)) || null;
+
+export const hasApp = (game, url) => apps(game).some((r) => normUrl(r.url) === normUrl(url));
+
+export async function addApp(game, { url, title = '', note = '', kind = '', use = '' }) {
+  assertEditable();
+  let u;
+  try { u = new URL(String(url || '').trim()); } catch { throw new Error('That does not look like a web address. Copy it from the browser’s address bar.'); }
+  if (!/^https?:$/.test(u.protocol)) throw new Error('Only web addresses (http or https) can be added.');
+  if (hasApp(game, u.href)) throw new Error('That link is already on this game.');
+  const key = `app:${game}:${hash(normUrl(u.href))}`;
+  const rec = { key, kind: 'app', game, app_kind: kind || appKindOf(u.href), url: u.href, title: title.trim() || u.hostname.replace(/^www\./, ''),
+    ...(note ? { note } : {}), ...(use ? { use } : {}), added_at: nowISO(), updated_at: nowISO() };
+  recs.set(key, rec);
+  await store.put('media', key, rec);
+  emit(game);
+  return rec;
+}
+
+export async function removeApp(rec) {
+  assertEditable();
+  const dead = { ...rec, deleted: true, updated_at: nowISO() };
+  recs.set(rec.key, dead);
+  await store.put('media', rec.key, dead);
+  emit(rec.game);
+  return async () => {
+    const back = { ...rec, updated_at: nowISO() };
+    recs.set(rec.key, back);
+    await store.put('media', rec.key, back);
+    emit(rec.game);
+  };
+}
 export const isHidden = (game, hk) => !!recs.get(`hide:${game}:${hk}`)?.hidden;
 
 export function summary() {
@@ -287,7 +361,7 @@ export async function purgeGame(game) {
   assertEditable();
   const gone = [];
   for (const r of [...recs.values()]) {
-    if (r.game !== game || r.deleted || !['photo', 'video', 'cover', 'place'].includes(r.kind)) continue;
+    if (r.game !== game || r.deleted || !['photo', 'video', 'cover', 'place', 'app'].includes(r.kind)) continue;
     const blob = r.kind === 'photo' || r.kind === 'cover' ? await store.get('blobs', r.key) : null;
     const dead = { ...r, deleted: true, updated_at: nowISO() };
     recs.set(r.key, dead);

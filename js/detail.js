@@ -438,8 +438,112 @@ function renderVideos(g) {
     isSimple() ? null : form, again ? el('div', { class: 'btns', style: 'margin-top:8px' }, again) : null, isSimple() ? null : msg);
 }
 
+// ---- apps (1.50.0) --------------------------------------------------------------
+// Digital versions, companion apps and fan-made versions of a game: links you paste, plus "Find apps", which asks the
+// helper what BoardGameGeek, Board Game Arena, Steam, the App Store and GitHub know. Found links are only suggestions:
+// name matching can be wrong, so nothing is added until you press Add.
+const APP_KIND = { bga: 'Board Game Arena', steam: 'Steam', ios: 'App Store', android: 'Google Play', tts: 'Tabletop Simulator',
+  tabletopia: 'Tabletopia', vgg: 'Digital version', fan: 'Fan-made', web: 'Website' };
+const APP_ORDER = Object.keys(APP_KIND);
+const appFinds = new Map();                 // game id -> { busy } | { result } | { err }, for this visit only
+const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+
+function appsNodes(g) {
+  if (isSimple() && !media.apps(g.id).length) return [];      // view only and nothing added: no tab
+  return [el('section', { class: 'd-section', id: 'secApps' }, el('h3', { text: 'Apps and digital versions' }))];
+}
+
+function appLink(kind, title, url, note) {
+  return el('a', { class: 'applink', href: url, target: '_blank', rel: 'noopener noreferrer' },
+    el('span', { class: `tag k-${kind}`, text: APP_KIND[kind] || 'Website' }),
+    el('span', { class: 'at', text: title }),
+    el('small', { text: note || hostOf(url) }));
+}
+
+function renderApps(g) {
+  const sec = $('#secApps');
+  if (!sec || !current || current.id !== g.id) return;
+  const mine = media.apps(g.id).sort((a, b) => APP_ORDER.indexOf(a.app_kind) - APP_ORDER.indexOf(b.app_kind));
+  setTabCount('apps', mine.length);
+  // two groups (1.51.0): play without the physical game, or use with it; one tap moves a link to the other group
+  const card = (r) => {
+    const use = media.useOf(r);
+    return el('div', { class: 'appitem' }, appLink(r.app_kind, r.title, r.url, r.note),
+      isSimple() ? null : el('button', { class: 'usebtn', type: 'button', title: use === 'companion' ? 'Move to Play digitally' : 'Move to Companion',
+        text: use === 'companion' ? '→ Play digitally' : '→ Companion', onclick: () => media.setAppUse(r, use === 'companion' ? 'digital' : 'companion') }),
+      isSimple() ? null : removeBtn('Remove this link', async () => { const undo = await media.removeApp(r); toast('Link removed', 7000, { label: 'Undo', fn: undo }); }));
+  };
+  const group = (use, head, sub) => {
+    const rs = mine.filter((r) => media.useOf(r) === use);
+    return rs.length ? el('div', { class: 'appgroup' }, el('h4', {}, head, el('small', { text: ` ${sub}` })), el('div', { class: 'applist' }, rs.map(card))) : null;
+  };
+  const list = mine.length
+    ? el('div', {}, group('digital', 'Play digitally', 'no physical game needed'), group('companion', 'Companion', 'use with the physical game'))
+    : el('p', { class: 'quiet', text: 'No apps or digital versions added yet.' });
+  if (isSimple()) { fill(sec, el('h3', { text: 'Apps and digital versions' }), list); return; }
+
+  const msg = el('p', { class: 'form-msg', role: 'alert' });
+  const url = el('input', { type: 'url', placeholder: 'Paste a link (Board Game Arena, Steam, App Store, GitHub…)', 'aria-label': 'Link', inputmode: 'url', autocomplete: 'off', spellcheck: 'false' });
+  const name = el('input', { type: 'text', placeholder: 'Name (optional)', 'aria-label': 'Name for the link', autocomplete: 'off', class: 'appname' });
+  const btn = el('button', { class: 'btn', type: 'submit', text: 'Add link' });
+  const form = el('form', { class: 'addvideo addapp' }, url, name, btn);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!url.value.trim()) return;
+    msg.textContent = ''; btn.disabled = true;
+    try { await media.addApp(g.id, { url: url.value, title: name.value }); toast('Link added (switch its group on the card if needed)'); }
+    catch (err) { msg.textContent = err.message; btn.disabled = false; }
+  });
+
+  const st = appFinds.get(g.id);
+  let findBtn = null;
+  if (deps?.lookupOn?.() && deps.findApps) {
+    findBtn = el('button', { class: 'btn ghost small', type: 'button', text: st?.busy ? 'Searching…' : st ? 'Find apps again' : 'Find apps' });
+    findBtn.disabled = !!st?.busy;
+    findBtn.onclick = async () => {
+      appFinds.set(g.id, { busy: true }); renderApps(g);
+      try { appFinds.set(g.id, { result: await deps.findApps(g.title, g.bgg || '') }); }
+      catch (err) { appFinds.set(g.id, { err: err.message || 'unknown error' }); }
+      renderApps(g);
+    };
+  }
+  fill(sec, el('h3', { text: 'Apps and digital versions' }), list, form, msg,
+    findBtn ? el('div', { class: 'btns', style: 'margin-top:8px' }, findBtn) : null, appFindResults(g, st));
+}
+
+function appFindResults(g, st) {
+  if (!st || st.busy) return null;
+  if (st.err) return el('p', { class: 'form-msg', text: `Could not search: ${st.err}` });
+  const r = st.result, out = [];
+  const b = r.bgg;
+  if (b) {
+    const said = [];
+    if (b.platforms.length) said.push(`digital versions on ${b.platforms.join(', ')}`);
+    if (b.hybrid.length) said.push(`it needs an app or website to play (${b.hybrid.join(', ')})`);
+    out.push(el('p', { class: 'appbgg' }, el('b', { text: 'BoardGameGeek: ' }), said.length ? `lists ${said.join('; and ')}.` : 'lists no digital versions or companion app.'));
+  } else if (!g.bgg) {
+    out.push(el('p', { class: 'quiet', text: 'This game has no BoardGameGeek link, so only the store and GitHub searches were used.' }));
+  }
+  const fresh = r.found.filter((x) => !media.hasApp(g.id, x.url));
+  const have = r.found.length - fresh.length;
+  if (fresh.length) {
+    out.push(el('div', { class: 'appsugs' }, fresh.map((x) => {
+      const add = el('button', { class: 'btn small', type: 'button', text: 'Add' });
+      add.onclick = async () => { add.disabled = true; try { await media.addApp(g.id, { url: x.url, title: x.title, note: x.note, kind: x.kind, use: x.use }); toast('Link added'); } catch (err) { toast(err.message); add.disabled = false; } };
+      return el('div', { class: 'appsug' }, appLink(x.kind, x.title, x.url, x.use === 'companion' ? `Companion · ${x.note || hostOf(x.url)}` : x.note),
+        el('span', { class: `conf ${x.sure ? 'sure' : ''}`, title: x.sure ? 'Matched by BoardGameGeek id, or the exact name on a store BoardGameGeek lists' : 'Matched by name only: open it to check it is this game', text: x.sure ? 'Match' : 'Check' }), add);
+    })));
+  }
+  if (!fresh.length) out.push(el('p', { class: 'quiet', text: have ? 'Everything found is already added.' : 'Nothing found on Board Game Arena, Steam, the App Store or GitHub.' }));
+  else if (have) out.push(el('p', { class: 'quiet', text: `${have} more already added.` }));
+  if (r.search?.length) out.push(el('div', { class: 'btns' }, el('span', { class: 'quiet', text: 'Not searchable from here: ' }),
+    r.search.map((s) => el('a', { class: 'btn ghost small', href: s.url, target: '_blank', rel: 'noopener noreferrer', text: s.title }))));
+  if (r.errors?.length) out.push(el('p', { class: 'quiet', text: `Not checked this time: ${r.errors.map((e) => e.split(':')[0]).join(', ')}.` }));
+  return el('div', { class: 'appfind' }, out);
+}
+
 media.onChange((game) => {
-  if (open && current && current.id === game) { renderPhotos(current); renderVideos(current); renderHowVideos(current); showCover(current); }
+  if (open && current && current.id === game) { renderPhotos(current); renderVideos(current); renderHowVideos(current); renderApps(current); showCover(current); }
 });
 
 // ---- the box cover -------------------------------------------------------------
@@ -589,12 +693,14 @@ function buildBody(g, c) {
     { id: 'overview', label: 'Overview', nodes: overview },
     { id: 'how', label: 'How to play', nodes: how },
     { id: 'videos', label: 'Videos', nodes: [videosSection(g)], count: true },     // before Photos (1.49.6)
+    { id: 'apps', label: 'Apps', nodes: appsNodes(g), count: true },        // 1.50.0; before Photos (1.51.1)
     { id: 'photos', label: 'Photos', nodes: [photosSection(g)], count: true },
     { id: 'similar', label: 'Similar', nodes: similar },
   ]);
   renderPhotos(g);
   renderVideos(g);
   renderHowVideos(g);
+  renderApps(g);
 }
 
 // ---- tabs ----------------------------------------------------------------------
@@ -790,12 +896,14 @@ function buildStub(g) {
     },
     { id: 'how', label: 'How to play', nodes: basicHowTo(g) },
     { id: 'videos', label: 'Videos', nodes: [videosSection(g)], count: true },     // before Photos (1.49.6)
+    { id: 'apps', label: 'Apps', nodes: appsNodes(g), count: true },        // 1.50.0; before Photos (1.51.1)
     { id: 'photos', label: 'Photos', nodes: [photosSection(g)], count: true },
     { id: 'similar', label: 'Similar', nodes: autoSimilar(g) },
   ]);
   renderPhotos(g);
   renderVideos(g);
   renderHowVideos(g);
+  renderApps(g);
 }
 
 export function isOpen() { return open; }

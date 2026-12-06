@@ -972,6 +972,7 @@ const detailDeps = {
   onRemoved() { detail.closeDetail({}); },
   lookupOn: () => lookupOn,                                        // is the helper (BGG and YouTube lookup) running
   findVideos: async (name) => (await apiGet(`videos?q=${encodeURIComponent(name)}`)).json(),
+  findApps: async (title, bgg) => (await apiGet(`apps?q=${encodeURIComponent(title)}&bgg=${encodeURIComponent((bgg && typeof bgg === 'object' ? bgg.id : bgg) || '')}`)).json(),   // game data keeps bgg as { id, url }   // 1.50.0
   videoDate: async (id) => ((await (await apiGet(`videodate?id=${encodeURIComponent(id)}`)).json()).published || ''),   // 1.49.8
 };
 function openCurrent() {
@@ -1175,6 +1176,12 @@ function renderKeys(body) {
 const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'], ['howto', 'How to use'], ['keys', 'Shortcuts'], ['about', 'About'], ['updates', 'Update']];
 /** News for the Update tab (1.49.2), newest first: [version, date, text]. Keep each one short. */
 const UPDATES = [
+  ['1.51.2', '6/dec/2026', 'The sample games now include a few Apps tab links (Sky Team, Tag Team, Compile: Main 1, Magical Athlete). Find apps skips store apps that only share the name.'],
+  ['1.51.1', '6/dec/2026', 'Game page tabs: Apps now comes before Photos.'],
+  ['1.51.0', '6/dec/2026', 'Apps tab: links are grouped into Play digitally (no physical game needed) and Companion (use with the physical game, such as scorers, trackers and required apps). Tap → on a card to move it to the other group.'],
+  ['1.50.2', '6/dec/2026', 'Apps tab: link cards are readable on the light game page too.'],
+  ['1.50.1', '6/dec/2026', 'Fix: box covers and the shelf disappeared in 1.50.0 (a style for the new Apps tab clashed with the page itself).'],
+  ['1.50.0', '6/dec/2026', 'New Apps tab on every game page: digital versions (Board Game Arena, Steam, App Store), companion apps and fan-made versions. Paste a link, or press Find apps for suggestions to add.'],
   ['1.49.8', '5/dec/2026', 'Videos you add yourself now show how old they are (the date comes from the video’s YouTube page).'],
   ['1.49.7', '5/dec/2026', 'Carousel: long game names on the side of the boxes are 30% smaller, so more of the name fits.'],
   ['1.49.6', '5/dec/2026', 'Game page: the Videos tab now comes before Photos.'],

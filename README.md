@@ -2,7 +2,7 @@
 
 **A private home for your board game collection.** Keep track of the games you own, sold or gave away, and browse them on a shelf that looks like the real thing.
 
-**Demo:** <https://dbkungfu.github.io/hiddenshelf/>. Click **Sample board games (10)** to try it. The demo is a plain web page without the helper, so **Add a game** and syncing between devices are not there, and anything you change stays only in your own browser. To use it for real, host it yourself (see below).
+**Demo:** <https://dbkungfu.github.io/hiddenshelf/>. Click **Sample board games (10)** to try it. The demo is a plain web page without the helper, so **Add a game**, **Find videos**, **Find apps** and syncing between devices are not there, and anything you change stays only in your own browser. To use it for real, host it yourself (see below).
 
 ![Pick a game and its page flips open from where it sits, then a band of gold light wipes it away in a drift of star dust](docs/hidden-shelf-demo.gif)
 
@@ -10,7 +10,8 @@
 
 - Shows your games as a 3D carousel, a wall of covers, or a cube shelf.
 - Marks each game as Owned, Sold, Given away or Wish list, gives it your own 1 to 5 stars, and tracks the plays. You can filter and sort by your rating.
-- Gives every game its own page, styled like a rulebook, with how to play, videos and similar games.
+- Gives every game its own page, styled like a rulebook, with how to play, videos, apps, photos and similar games.
+- Lists a game's **apps and digital versions** on its Apps tab, in two groups: **Play digitally** (Board Game Arena, Steam, full app versions, fan-made clones) and **Companion** (apps you use with the physical game, such as scorers, trackers and required apps). Paste any link yourself, or press **Find apps** to search BoardGameGeek, Board Game Arena, Steam, the App Store and GitHub (for fan-made versions). One tap moves a link to the other group.
 - Picks a game for you when you can't decide ("What should we play?").
 - Adds a new game for you: paste its BoardGameGeek link, and it fetches the details, cover and videos (both hosting options below include this). Only games found on BoardGameGeek can be added.
 - Adds games from a BoardGameGeek collection: choose the CSV you download from your collection page ("Download board games: all", you need to be logged in) or a saved collection page. Owned becomes Owned (also For Trade and Preordered), Prev. Owned becomes Owned on the Cull list, and Want to Play, Want to Buy and Wishlist become Wish. BoardGameGeek's 1 to 10 rating becomes your 1 to 5 stars (1-2 is one star, 9-10 is five) and the play count comes along. Games already on your shelf are never changed, except that a missing rating or play count is filled in.
@@ -43,7 +44,7 @@ Click a picture to see it larger.
 
 Hidden Shelf comes with **no games of its own**. The first time you open it, the shelf is empty and offers two buttons:
 
-- **Sample board games (10)** loads ten recent games (Magical Athlete, Tag Team, Compile: Main 1, Kabuto Sumo: Sakura Slam, SETI, DroPolter, Come Sail Away!, Sky Team, Long Shot: The Dice Game and Clank!: Catacombs), each with a rating of 3 to 5 stars so you can try the filters and the shining star on the game page. They live in the `sample/` folder.
+- **Sample board games (10)** loads ten recent games (Magical Athlete, Tag Team, Compile: Main 1, Kabuto Sumo: Sakura Slam, SETI, DroPolter, Come Sail Away!, Sky Team, Long Shot: The Dice Game and Clank!: Catacombs), each with a rating of 3 to 5 stars so you can try the filters and the shining star on the game page. They live in the `sample/` folder. Four of them (Sky Team, Tag Team, Compile: Main 1 and Magical Athlete) also come with a few links on their Apps tab.
 - The sample includes the ten box covers but no copies of BoardGameGeek gallery photos (those belong to the BGG users who took them); a game page shows its BGG photo straight from BoardGameGeek.
 - **Restore a backup (.zip)** brings back your own shelf from a backup made with "Export everything". That backup carries your games, their box art and photos, and all your records, so it also fills a blank app on another device.
 
@@ -90,6 +91,10 @@ There is no login: anyone on your home network can open it. Don't open its port 
 **Installing to the home screen and offline use** need a secure (https) address, which these plain home addresses are not. Everything else works.
 
 ## Update
+
+**6 December 2026 (v1.50.0 to v1.51.2):** A new **Apps** tab on every game page, between Videos and Photos. It lists digital versions, companion apps and fan-made versions of the game, grouped into *Play digitally* and *Companion*. Paste a link, or press **Find apps** (needs the helper) for suggestions from BoardGameGeek, Board Game Arena, Steam, the App Store and GitHub. A few sample games now come with app links too.
+
+**5 December 2026 (v1.49.8):** A YouTube video you paste into **Add video** now shows how old it is, like the videos found for you. Eleven more YouTube channels were added to `channels.json`: The Discriminating Gamer, Board Game Casual, The Cardboard Herald, Man vs Meeple, True Solo Studios, Gaming Rules!, How To Teach, Peaky Boardgamer, The Rules Girl, No Pun Included and Ricky Royal.
 
 **5 December 2026 (v1.49.5 to v1.49.7):** Display tweaks: bigger boxes and a smaller game title in the carousel, long game names on the side of the boxes made smaller so more of the name fits, and the Videos tab now comes before Photos on a game page. Solo Gaming Spotlight was added to the YouTube channels used for videos.
 

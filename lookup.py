@@ -233,3 +233,141 @@ if __name__ == "__main__":                    # quick manual check:  python look
         g = game_details(gid)
         print({k: g[k] for k in ("name", "year", "players", "minutes", "minage", "weight", "types", "mechanisms")})
         print(find_videos(g["name"], ["Watch It Played", "Before You Play", "The Dice Tower"]))
+
+
+# ---- digital versions, companion apps and fan-made versions (1.50.0) --------------------------------------
+# Used by the Apps tab's "Find apps". Every source is tried on its own; one that fails or has changed is
+# skipped and named in "errors", so the others still come back. Nothing here is added to the shelf by itself:
+# the page shows the results as suggestions and you add the ones you want.
+import unicodedata
+
+_NORM = lambda s: re.sub(r"[^a-z0-9]+", "", unicodedata.normalize("NFKD", (s or "").replace("&", " and ")).encode("ascii", "ignore").decode().lower())
+_BGG_PLATFORM = {                       # BGG family "Digital Implementations: <name>" -> the Apps tab's kind
+    "board game arena": "bga", "steam": "steam", "apple app store": "ios", "google play": "android",
+    "tabletop simulator mod (tts)": "tts", "tabletopia": "tabletopia", "yucata": "web", "boiteajeux": "web",
+}
+
+
+# How you use a link (1.51.0): "digital" plays without the physical game; "companion" is used with it (a required app,
+# a scorer, tracker, solver, card database...). Kept in step with media.guessUse() in the app.
+_DIGITAL_STRONG = re.compile(r"clone|implementation|digital (version|adaptation)|play(ed)? online|online (version|game)|ai opponent|vs\.? ai|multiplayer|single.?player", re.I)
+_COMPANION = re.compile(r"scor(e|ing)|counter|\btrack|companion|helper|assistant|player ?aid|reference|gallery|timer|scenario|campaign|solver|database|\bdb\b|creator|generator|randomi[sz]er|viewer|rules? (reference|helper)|setup|calculator|journal|narrat|soundtrack|print", re.I)
+_ALWAYS_DIGITAL = {"bga", "steam", "tts", "tabletopia", "vgg"}
+
+
+def _use(kind, text, hybrid=False, official=False):
+    if kind in _ALWAYS_DIGITAL:
+        return "digital"
+    if _DIGITAL_STRONG.search(text or ""):
+        return "digital"
+    if (hybrid and official) or _COMPANION.search(text or ""):
+        return "companion"
+    return "digital"
+
+
+def _bgg_digital(bgg):
+    """What BoardGameGeek says: its 'Digital Implementations' tags, whether the game needs an app, and its linked
+    digital versions on VideoGameGeek (with their platforms)."""
+    it = _json(f"https://api.geekdo.com/api/geekitems?objecttype=thing&objectid={bgg}")["item"]
+    links = it.get("links", {})
+    fams = [x.get("name", "") for x in links.get("boardgamefamily", [])]
+    platforms = [f.split(":", 1)[1].strip() for f in fams if f.startswith("Digital Implementations:")]
+    hybrid = [f.split(":", 1)[1].strip() for f in fams if f.startswith("Components:") and re.search(r"\bapp\b|digital hybrid", f, re.I)]
+    digital = []
+    for v in links.get("videogamebg", [])[:3]:
+        try:
+            vi = _json(f"https://api.geekdo.com/api/geekitems?objecttype=thing&objectid={v['objectid']}")["item"]
+            plats = [x.get("name") for x in (vi.get("links") or {}).get("videogameplatform", [])]
+            digital.append({"title": vi.get("name") or v.get("name"), "url": "https://videogamegeek.com" + (vi.get("href") or f"/videogame/{v['objectid']}"),
+                            "platforms": plats, "year": (vi.get("releasedate") or "")[:4]})
+        except Exception:
+            digital.append({"title": v.get("name"), "url": f"https://videogamegeek.com/videogame/{v['objectid']}", "platforms": [], "year": ""})
+    return {"platforms": platforms, "hybrid": hybrid, "digital": digital}
+
+
+def _bga(title, bgg):
+    """Board Game Arena: its own game list carries each game's BGG id, so the match is exact when we know the id."""
+    h = _get("https://en.boardgamearena.com/gamelist?section=all", {"Accept-Language": "en-US,en;q=0.9"}, ttl=86400)
+    want = _NORM(title)
+    for m in re.finditer(r'\{"id":\d+,"name":"([a-z0-9]+)","display_name_en":"((?:[^"\\]|\\.)*)".*?"bgg_id":(null|\d+)', h):
+        slug, name, gid = m.group(1), json.loads(f'"{m.group(2)}"'), m.group(3)
+        if (bgg and gid == str(bgg)) or (_NORM(name) == want):
+            return [{"kind": "bga", "title": name, "url": f"https://boardgamearena.com/gamepanel?game={slug}",
+                     "note": "Play online in a browser", "sure": bool(bgg and gid == str(bgg))}]
+    return []
+
+
+def _steam(title, bgg_says):
+    j = _json("https://store.steampowered.com/api/storesearch/?" + urllib.parse.urlencode({"term": title, "l": "english", "cc": "US"}))
+    want, out = _NORM(title), []
+    for x in j.get("items", []):
+        n = _NORM(x.get("name"))
+        if x.get("type") == "app" and (n == want or n.startswith(want)):
+            out.append({"kind": "steam", "title": x.get("name"), "url": f"https://store.steampowered.com/app/{x.get('id')}/",
+                        "note": "PC / Mac game on Steam", "sure": n == want and bgg_says})
+    return out[:2]
+
+
+def _appstore(title, bgg_says):
+    j = _json("https://itunes.apple.com/search?" + urllib.parse.urlencode({"term": title, "entity": "software", "limit": 15, "country": "us"}))
+    want, out = _NORM(title), []
+    for x in j.get("results", []):
+        n = _NORM(x.get("trackName"))
+        genres = " ".join([x.get("primaryGenreName") or ""] + (x.get("genres") or [])).lower()
+        # a game or a board-game companion; "I Love Jaipur City" (Travel) and the like are left out
+        if want and want in n and ((n == want and bgg_says) or "game" in genres or re.search(r"board ?game|card game|companion app|tabletop", (x.get("trackName") or "") + " " + (x.get("description") or "")[:400], re.I)):
+            out.append({"kind": "ios", "title": x.get("trackName"), "url": (x.get("trackViewUrl") or "").split("?")[0],
+                        "note": " · ".join(filter(None, [x.get("artistName"), x.get("primaryGenreName")])), "sure": n == want and bgg_says,
+                        "_text": f"{x.get('trackName')} {(x.get('description') or '')[:300]}", "_official": n.startswith(want)})
+    return out[:3]
+
+
+def _github(title):
+    """Fan-made versions. GitHub allows about 10 searches a minute without signing in; a run over many games waits between them."""
+    q = f'"{title}" in:name,description'
+    j = _json("https://api.github.com/search/repositories?" + urllib.parse.urlencode({"q": q, "sort": "stars", "order": "desc", "per_page": 10}),
+              {"Accept": "application/vnd.github+json"})
+    want, out = _NORM(title), []
+    for x in j.get("items", []):
+        text = _NORM(f"{x.get('name')} {x.get('description') or ''}")
+        # must name the game and be about a game (a clone, an AI, a scorer...), not a city or a person of that name
+        if want not in text or x.get("fork") or not re.search(r"game|board|card|dice|tabletop|clone|solitaire|scor|implementation|mod\b", f"{x.get('name')} {x.get('description') or ''}", re.I):
+            continue
+        out.append({"kind": "fan", "title": x.get("full_name"), "url": x.get("html_url"), "_text": f"{x.get('name')} {x.get('description') or ''}",
+                    "note": " · ".join(filter(None, [f"★ {x.get('stargazers_count', 0)}", (x.get("language") or ""), _plain(x.get("description") or "", 120)])), "sure": False})
+    return out[:4]
+
+
+def find_apps(title, bgg=""):
+    """{ bgg: {platforms, hybrid, digital} | null, found: [{kind, title, url, note, sure}], search: [{kind, title, url}], errors: [..] }"""
+    title = (title or "").strip()[:120]
+    bgg = re.sub(r"\D", "", str(bgg or ""))
+    out, found, errors = {"bgg": None}, [], []
+    if bgg:
+        try:
+            out["bgg"] = _bgg_digital(bgg)
+        except Exception as e:
+            errors.append(f"BoardGameGeek: {str(e)[:80]}")
+    plats = {_BGG_PLATFORM.get(p.lower(), "web") for p in (out["bgg"] or {}).get("platforms", [])}
+    for name, fn in (("Board Game Arena", lambda: _bga(title, bgg)), ("Steam", lambda: _steam(title, "steam" in plats)),
+                     ("App Store", lambda: _appstore(title, "ios" in plats)), ("GitHub", lambda: _github(title))):
+        try:
+            found += fn()
+        except Exception as e:
+            errors.append(f"{name}: {str(e)[:80]}")
+    for d in (out["bgg"] or {}).get("digital", []):
+        found.append({"kind": "vgg", "title": d["title"], "url": d["url"], "sure": True,
+                      "note": "Digital version on VideoGameGeek" + (f" ({', '.join(d['platforms'])})" if d["platforms"] else "")})
+    hybrid = bool((out["bgg"] or {}).get("hybrid"))
+    for x in found:                          # play digitally, or use with the physical game (1.51.0)
+        x["use"] = _use(x["kind"], x.pop("_text", x.get("title", "") + " " + x.get("note", "")), hybrid, x.pop("_official", False))
+    q = urllib.parse.quote(title)
+    search = []                              # stores without a usable search for us: a link you can open yourself
+    if "android" in plats:
+        search.append({"kind": "android", "title": "Search Google Play", "url": f"https://play.google.com/store/search?q={q}&c=apps"})
+    if "tts" in plats:
+        search.append({"kind": "tts", "title": "Search Tabletop Simulator mods", "url": f"https://steamcommunity.com/workshop/browse/?appid=286160&searchtext={q}"})
+    if "tabletopia" in plats:
+        search.append({"kind": "tabletopia", "title": "Search Tabletopia", "url": f"https://tabletopia.com/games?query={q}"})
+    out.update(found=found, search=search, errors=errors)
+    return out
