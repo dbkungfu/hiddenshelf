@@ -38,7 +38,6 @@ export async function playPick(stage, opts) {
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const shuffle = (a) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 
 /** y of a CSS cubic-bezier at time x (0..1), found by bisection on the curve's own parameter. */
 function bezier([x1, y1, x2, y2]) {
@@ -129,28 +128,21 @@ function layout(stage, { g }) {
 const coverImg = (x, coverOf) => { const img = el('img', { alt: '', src: x.ph || '' }); coverOf(x).then((u) => { if (u) img.src = u; }).catch(() => {}); return img; };
 const coverButton = ({ g, coverOf, onOpen }) => el('button', { class: 'pk-cover', type: 'button', 'aria-label': `Open ${g.title}`, onclick: onOpen }, coverImg(g, coverOf));
 
-// The skater (1.55.0; calmer and seamless in 1.55.1; real covers at their own shape in 1.55.2): one box spins on the spot, fast at first so it is only a blur of
+// The skater (1.55.0; calmer and seamless in 1.55.1; only the chosen cover, at its own shape, in 1.55.4): one box spins on the spot, fast at first so it is only a blur of
 // covers flicking past, then slower; the blur clears, the last turns show the chosen cover, and it lands in place.
-async function spin(stage, L, { g, pool, coverOf, onOpen }, alive) {
-  // real box covers only (1.55.2): load and decode them before the spin, so every face is the actual box at its own
-  // shape, blurred by the spin, never a placeholder; a game whose cover is slow or missing just sits this one out
-  const ready = (x, ms) => Promise.race([
-    Promise.resolve(coverOf(x)).then((u) => u && new Promise((ok) => {
-      const im = new Image(); im.onload = () => ok({ id: x.id, u, r: im.naturalWidth / im.naturalHeight || 0.8 }); im.onerror = () => ok(null); im.src = u;
-    })).catch(() => null),
-    wait(ms).then(() => null)]);
-  const cands = shuffle(pool.filter((x) => x.id !== g.id)).slice(0, 14);
+async function spin(stage, L, { g, coverOf, onOpen }, alive) {
+  // only the chosen game's own cover spins (1.55.4): the pick is made before the spin, and just that one cover is
+  // loaded and decoded first, so it is the real box at its own shape from the first turn, however big the shelf
   L.line.className = 'pk-kicker pk-cap in'; L.line.textContent = CAPTIONS[0];
-  const [mine, ...got] = await Promise.all([ready(g, 4000), ...cands.map((x) => ready(x, 1800))]);
+  const mine = await Promise.race([
+    Promise.resolve(coverOf(g)).then((u) => u && new Promise((ok) => {
+      const im = new Image(); im.onload = () => ok({ u, r: im.naturalWidth / im.naturalHeight || 0.8 }); im.onerror = () => ok(null); im.src = u;
+    })).catch(() => null),
+    wait(4000).then(() => null)]);
   if (!alive()) return;
-  const urls = new Map();
-  const loaded = got.filter(Boolean); loaded.forEach((c) => urls.set(c.id, c.u));
-  if (mine) urls.set(g.id, mine.u);
-  const others = cands.filter((x) => urls.has(x.id));
-  if (!others.length) others.push(...cands);       // no covers at all: fall back to the placeholders
-  const urlOf = (x) => urls.get(x.id) || x.ph || '';
+  const src = mine ? mine.u : (g.ph || '');
   const ratio = mine ? Math.min(1.6, Math.max(0.55, mine.r)) : 0.8;
-  const front = el('img', { alt: '', src: urlOf(others[0] || g) }), back = el('img', { alt: '', src: urlOf(others[1] || g) });
+  const front = el('img', { alt: '', src }), back = el('img', { alt: '', src });
   const card = el('div', { class: 'pk-skater', style: `--pk-r:${ratio}` }, el('div', { class: 'pk-face' }, front), el('div', { class: 'pk-face back' }, back));
   const shadow = el('div', { class: 'pk-shadow', 'aria-hidden': 'true' });
   const rink = el('div', { class: 'pk-rink' }, card, shadow);
@@ -171,15 +163,6 @@ async function spin(stage, L, { g, pool, coverOf, onOpen }, alive) {
     { transform: 'scale(1.08)', opacity: 0.4, offset: 0.95 }, { transform: 'scale(1)', opacity: 0.35 }], { duration: SPIN_MS + 250, easing: 'ease-in-out', fill: 'forwards' });
   // each half turn the face turned away from you gets the next cover; the last turns show only the chosen one
   const halves = passTimes(total, 180);
-  const ease = bezier(EASE); let lock = SPIN_MS * 0.7;
-  for (let i = 1; i <= 400; i++) if (ease.y(i / 400) * total >= total - 450) { lock = (i / 400) * SPIN_MS; break; }
-  let k = 2;
-  halves.forEach((ms, i) => setTimeout(() => {
-    if (!alive()) return;
-    const face = i % 2 ? front : back;
-    face.src = ms >= lock ? urlOf(g) : urlOf(others[k++ % Math.max(1, others.length)] || g);
-  }, ms));
-  setTimeout(() => { if (alive()) { front.src = urlOf(g); back.src = urlOf(g); } }, lock + 500);
   sfx('spin', { ticks: halves, end: SPIN_MS });
   CAPTIONS.forEach((t, i) => setTimeout(() => {
     if (!alive()) return;
