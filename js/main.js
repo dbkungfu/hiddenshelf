@@ -972,6 +972,15 @@ const detailDeps = {
   onRemoved() { detail.closeDetail({}); },
   lookupOn: () => lookupOn,                                        // is the helper (BGG and YouTube lookup) running
   findVideos: async (name) => (await apiGet(`videos?q=${encodeURIComponent(name)}`)).json(),
+  // Similar tab (1.53.2): fetch BGG details (mechanisms, weight...) for a game added without them, such as from a collection CSV
+  getDetails: async (id) => {
+    const g = S.byId.get(id);
+    const bgg = g?.bgg && typeof g.bgg === 'object' ? g.bgg.id : g?.bgg;
+    if (!bgg) throw new Error('This game has no BoardGameGeek link.');
+    const d = await (await apiGet(`game?id=${bgg}`)).json();
+    await status.setInfo(id, detailsOf(d));
+    await fetchExtras(id, d);
+  },
   findApps: async (title, bgg) => (await apiGet(`apps?q=${encodeURIComponent(title)}&bgg=${encodeURIComponent((bgg && typeof bgg === 'object' ? bgg.id : bgg) || '')}`)).json(),   // game data keeps bgg as { id, url }   // 1.50.0
   videoDate: async (id) => ((await (await apiGet(`videodate?id=${encodeURIComponent(id)}`)).json()).published || ''),   // 1.49.8
 };
@@ -1176,6 +1185,9 @@ function renderKeys(body) {
 const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'], ['howto', 'How to use'], ['keys', 'Shortcuts'], ['about', 'About'], ['updates', 'Update']];
 /** News for the Update tab (1.49.2), newest first: [version, date, text]. Keep each one short. */
 const UPDATES = [
+  ['1.53.2', '6/dec/2026', 'Similar tab: a game added without BoardGameGeek details (for example from a collection file) gets a Get details button, so it can be compared with your other games.'],
+  ['1.53.1', '6/dec/2026', 'Similar tab: each game shows its box cover, name and one short line. Point at it for the details.'],
+  ['1.53.0', '6/dec/2026', 'Similar tab rebuilt: Plays like lists the closest games you own by mechanisms, weight, players and length, and says what they share. Same feel keeps the researched picks, now with both sides of the comparison.'],
   ['1.52.0', '6/dec/2026', 'Apps tab gets icons: each link is a coloured icon tile with its name and one short line (the full description shows when you point at it). Icons for the two groups, the BoardGameGeek platforms and the Match / Check marks.'],
   ['1.51.2', '6/dec/2026', 'The sample games now include a few Apps tab links (Sky Team, Tag Team, Compile: Main 1, Magical Athlete). Find apps skips store apps that only share the name.'],
   ['1.51.1', '6/dec/2026', 'Game page tabs: Apps now comes before Photos.'],

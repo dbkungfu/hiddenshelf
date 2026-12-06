@@ -693,13 +693,8 @@ function buildBody(g, c) {
   learn.push(el('div', { id: 'howVideos' }));                   // filled by renderHowVideos once the page is up
   how.push(section('Learn to play', learn));
 
-  // similar
-  const sim = (c.similar_games_owned || []).map((s) => ({ s, other: deps.byId(s.game_id) })).filter((x) => x.other && status.statusOf(x.other.id) === 'owned');
-  if (sim.length) {
-    similar.push(section('Similar games on your shelf', el('div', { class: 'similar' }, sim.map(({ s, other }) =>
-      el('button', { class: 'item', type: 'button', onclick: () => deps.jump(other.id) },
-        el('b', { text: other.title }), el('small', { text: s.similarity }), el('small', { text: s.difference?.other_game || '' }))))));
-  }
+  // similar (1.53.0): "Plays like" computed from BGG data on your current shelf, "Same feel" from the researched picks
+  similar.push(...similarNodes(g, c.similar_games_owned || []));
 
   overview.push(el('div', { class: 'btns bgg-row' }, el('a', { class: 'btn ghost', href: `https://boardgamegeek.com/boardgame/${g.bgg}`, target: '_blank', rel: 'noopener noreferrer', text: 'Open on BoardGameGeek' })));
   // what comes from BGG and what does not (1.46.2): BGG's data is shown as it is; the notes are the shelf's own research
@@ -849,36 +844,111 @@ function basicHowTo(g) {
   return nodes;
 }
 
-/** The "Similar" tab for a game with no researched list: the closest games on your shelf by mechanisms, type, weight and players. */
-function autoSimilar(g) {
-  const i = g.info;
+// ---- similar games (1.53.0) ---------------------------------------------------------------------------------
+// "Plays like": every owned game on the shelf scored against this one from what BoardGameGeek lists. Mechanisms count
+// by how rare they are on your shelf (a shared rare one says more than a shared common one); mechanisms that set a
+// game's feel count extra and near-universal ones very little. Type, weight, player counts and length add a little;
+// a big weight gap or co-op against competitive takes some away. A researched pick that also shares real mechanics
+// gets a bonus. "Same feel": the researched picks not already listed, with both halves of their comparison.
+const SIM_GENERIC = new Set(['Dice Rolling', 'Hand Management', 'Variable Player Powers', 'Variable Set-up', 'Solo / Solitaire Game', 'End Game Bonuses',
+  'Turn Order: Progressive', 'Turn Order: Claim Action', 'Multi-Use Cards', 'Once-Per-Game Abilities', 'Push Your Luck', 'Modular Board', 'Take That']);
+const SIM_CORE = new Set(['Betting and Bluffing', 'Hidden Roles', 'Traitor Game', 'Negotiation', 'Deduction', 'Cooperative Game', 'Deck, Bag, and Pool Building',
+  'Worker Placement', 'Trick-taking', 'Roll / Spin and Move', 'Real-Time', 'Legacy Game', 'Narrative Choice / Paragraph', 'Area Majority / Influence',
+  'Tile Placement', 'Flicking', 'Stacking and Balancing', 'Physical Removal', 'Communication Limits', 'Team-Based Game', 'Line Drawing', 'Paper-and-Pencil',
+  'Auction / Bidding', 'Engine Building', 'Network and Route Building', 'Voting']);
+const SIM_SHOWN = 4;
+let simIdf = null, simIdfKey = '';
+function simWeights(all) {
+  const key = `${all.length}:${all[0]?.id || ''}`;
+  if (simIdf && simIdfKey === key) return simIdf;
+  const df = new Map();
+  for (const o of all) for (const m of new Set(o.mechanisms || [])) df.set(m, (df.get(m) || 0) + 1);
+  const n = all.length;
+  simIdf = (m) => (Math.log((n + 1) / ((df.get(m) || 0) + 1)) + 0.15) * (SIM_GENERIC.has(m) ? 0.25 : SIM_CORE.has(m) ? 1.8 : 1);
+  simIdfKey = key;
+  return simIdf;
+}
+const simFacts = (g) => ({ m: g.mechanisms || g.info?.mechanisms || [], t: g.types || g.info?.types || [], w: Number(g.weight || g.info?.weight) || 0,
+  p: g.players || g.info?.players || [0, 0], min: g.minutes || g.info?.minutes || [0, 0] });
+
+function similarScores(g, picks) {
   const all = deps?.games?.() || [];
-  if (!i || !(i.mechanisms?.length || i.types?.length)) return [];
-  const A = { m: new Set(i.mechanisms || []), t: new Set(i.types || []), w: Number(i.weight) || 0, p: i.players || [0, 0] };
-  const inter = (x, y) => [...x].filter((v) => y.has(v));
-  const jac = (x, y) => { const n = inter(x, y).length; return n ? n / (x.size + y.size - n) : 0; };
+  const idf = simWeights(all);
+  const A = simFacts(g);
+  if (!A.m.length) return [];
+  const am = new Set(A.m), at = new Set(A.t), coopA = am.has('Cooperative Game');
   const rows = [];
   for (const o of all) {
-    if (o.id === g.id || status.statusOf(o.id) !== 'owned' || !o.mechanisms) continue;
-    const mo = new Set(o.mechanisms || []), to = new Set(o.types || []);
-    const sharedM = inter(A.m, mo), sharedT = inter(A.t, to);
-    if (!sharedM.length) continue;
-    const dw = A.w && o.weight ? Math.abs(A.w - o.weight) : null;
-    const pOver = A.p[1] && o.players?.[1] ? Math.max(A.p[0], o.players[0]) <= Math.min(A.p[1], o.players[1]) : false;
-    const score = 3 * jac(A.m, mo) + 1.2 * jac(A.t, to) + (dw == null ? 0 : 1 - Math.min(1, dw / 2)) * 0.8 + (pOver ? 0.4 : 0);
-    rows.push({ o, score, sharedM, sharedT, dw, pOver });
+    if (o.id === g.id || status.statusOf(o.id) !== 'owned') continue;
+    const B = simFacts(o);
+    const bm = new Set(B.m);
+    const shared = [...am].filter((x) => bm.has(x));
+    if (!shared.length) continue;
+    const union = new Set([...am, ...bm]);
+    const mech = shared.reduce((s, x) => s + idf(x), 0) / [...union].reduce((s, x) => s + idf(x), 0);
+    if (mech < 0.1) continue;
+    const bt = new Set(B.t), tu = new Set([...at, ...bt]);
+    const types = tu.size ? [...at].filter((x) => bt.has(x)).length / tu.size : 0;
+    const dw = A.w && B.w ? Math.abs(A.w - B.w) : null;
+    const pOver = A.p[1] && B.p[1] && Math.max(A.p[0], B.p[0]) <= Math.min(A.p[1], B.p[1]);
+    const mid = (r) => (r[0] + (r[1] || r[0])) / 2;
+    const tLen = mid(A.min) && mid(B.min) ? 1 - Math.min(1, Math.abs(Math.log(mid(A.min) / mid(B.min))) / Math.log(3)) : 0;
+    const picked = picks.has(o.id);
+    let score = 3 * mech + 0.6 * types + (dw == null ? 0 : (1 - Math.min(1, dw / 1.2)) - (dw > 1.5 ? 0.6 : 0)) + (pOver ? 0.35 : 0) + 0.35 * tLen;
+    if (coopA !== bm.has('Cooperative Game')) score -= 0.6;
+    if (picked && mech >= 0.06) score += 1;
+    rows.push({ o, score, shared: shared.sort((x, y) => idf(y) - idf(x)), dw, picked, wA: A.w, wB: B.w });
   }
-  rows.sort((a, b) => b.score - a.score);
-  const top = rows.filter((r) => r.sharedM.length >= 2 || (r.sharedM.length === 1 && r.sharedT.length)).slice(0, 5);
-  if (!top.length) return [];
-  return [section('Closest games on your shelf',
-    el('div', { class: 'similar' }, top.map(({ o, sharedM, sharedT, dw, pOver }) => {
-      const why = sharedM.slice(0, 3).join(', ') + (sharedM.length > 3 ? ` and ${sharedM.length - 3} more` : '');
-      const alike = [sharedT.length ? `both ${sharedT[0].toLowerCase()}` : null, dw != null && dw <= 0.5 ? 'similar weight' : null, pOver ? 'overlapping player counts' : null].filter(Boolean).join(', ');
-      return el('button', { class: 'item', type: 'button', onclick: () => deps.jump(o.id) },
-        el('b', { text: o.title }), el('small', { text: `Shared: ${why}` }), alike ? el('small', { text: alike[0].toUpperCase() + alike.slice(1) }) : null);
-    })),
-    el('p', { class: 'quiet', style: 'margin-top:10px', text: 'Matched automatically from what BoardGameGeek lists for each game. It is a rough guide, not a researched comparison.' }))];
+  return rows.sort((a, b) => b.score - a.score);
+}
+
+/** One similar game (1.53.1): box cover, name, one short line; the details are the tooltip. */
+function simCard(o, line, tip) {
+  const img = el('img', { alt: '', loading: 'lazy', src: media.coverRec(o.id)?.ph || o.ph || '' });
+  images.getUrl('cover', o).then((u) => { if (u) img.src = u; else if (o.coverUrl) { img.referrerPolicy = 'no-referrer'; img.src = o.coverUrl; } }).catch(() => {});
+  return el('button', { class: 'item simcard', type: 'button', title: tip, onclick: () => deps.jump(o.id) },
+    el('span', { class: 'simbox' }, img), el('b', { text: o.title }), el('small', { text: line }));
+}
+
+function similarNodes(g, researched) {
+  // a game added without BGG details (a collection CSV import where "Get covers and details" was skipped) has no
+  // mechanisms to compare: offer to fetch them here (1.53.2)
+  if (!simFacts(g).m.length && status.isPlaceholder(g.id) && g.bgg && !isSimple() && deps?.lookupOn?.() && deps.getDetails) {
+    const btn = el('button', { class: 'btn accent', type: 'button', text: 'Get details from BoardGameGeek' });
+    const msg = el('p', { class: 'form-msg', role: 'alert' });
+    btn.onclick = async () => {
+      btn.disabled = true; btn.textContent = 'Getting details…'; msg.textContent = '';
+      try { await deps.getDetails(g.id); toast('Details added'); deps.jump(g.id); }
+      catch (err) { msg.textContent = err.message || 'Could not reach BoardGameGeek. Please try again.'; btn.disabled = false; btn.textContent = 'Get details from BoardGameGeek'; }
+    };
+    return [el('section', { class: 'd-section' }, el('h3', { text: 'Similar games' }),
+      el('p', { class: 'quiet', text: 'This game has no mechanisms or weight from BoardGameGeek yet, so it cannot be compared with your other games.' }),
+      el('div', { class: 'btns', style: 'margin-top:12px' }, btn), msg)];
+  }
+  const picks = new Set(researched.map((s) => s.game_id));
+  const top = similarScores(g, picks).slice(0, SIM_SHOWN);
+  const out = [];
+  const head = (text, tip) => el('h3', { title: tip, text });
+  if (top.length) {
+    out.push(el('section', { class: 'd-section' }, head('Plays like', 'The closest games you own, by the mechanisms, weight, players and length BoardGameGeek lists'),
+      el('div', { class: 'similar simgrid' }, top.map(({ o, shared, wA, wB }) => {
+        const pl = o.players?.[1] ? `${o.players[0] === o.players[1] ? o.players[0] : `${o.players[0]}–${o.players[1]}`} players` : '';
+        const tip = [`Both: ${shared.join(', ')}`, wA && wB ? `Weight ${wA.toFixed(1)} vs ${wB.toFixed(1)}` : '', pl].filter(Boolean).join('\n');
+        return simCard(o, shared.slice(0, 2).join(' · '), tip);
+      }))));
+  }
+  const shownIds = new Set(top.map((r) => r.o.id));
+  const feel = researched.map((s) => ({ s, other: deps.byId(s.game_id) }))
+    .filter((x) => x.other && status.statusOf(x.other.id) === 'owned' && !shownIds.has(x.other.id));
+  if (feel.length) {
+    out.push(el('section', { class: 'd-section' }, head('Same feel', 'Hidden Shelf’s own picks for games that feel alike, even where BoardGameGeek lists different mechanisms'),
+      el('div', { class: 'similar simgrid' }, feel.map(({ s, other }) => {
+        const why = s.similarity ? s.similarity[0].toUpperCase() + s.similarity.slice(1) : '';
+        const tip = [s.difference?.this_game ? `${g.title}: ${s.difference.this_game}` : '', s.difference?.other_game ? `${other.title}: ${s.difference.other_game}` : ''].filter(Boolean).join('\n\n');
+        return simCard(other, why, tip);
+      }))));
+  }
+  return out;
 }
 
 /** Page for a game that only exists as a placeholder: your photos and videos, links, and removal. */
@@ -916,7 +986,7 @@ function buildStub(g) {
     { id: 'videos', label: 'Videos', nodes: [videosSection(g)], count: true },     // before Photos (1.49.6)
     { id: 'apps', label: 'Apps', nodes: appsNodes(g), count: true },        // 1.50.0; before Photos (1.51.1)
     { id: 'photos', label: 'Photos', nodes: [photosSection(g)], count: true },
-    { id: 'similar', label: 'Similar', nodes: autoSimilar(g) },
+    { id: 'similar', label: 'Similar', nodes: similarNodes(g, []) },
   ]);
   renderPhotos(g);
   renderVideos(g);

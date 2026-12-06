@@ -11,6 +11,7 @@
 - Shows your games as a 3D carousel, a wall of covers, or a cube shelf.
 - Marks each game as Owned, Sold, Given away or Wish list, gives it your own 1 to 5 stars, and tracks the plays. You can filter and sort by your rating.
 - Gives every game its own page, styled like a rulebook, with how to play, videos, apps, photos and similar games.
+- Shows **similar games you own** on every game page, with their box covers: *Plays like* (the closest matches by BoardGameGeek mechanisms, weight, players and length, worked out live from your current shelf, games you added included) and *Same feel* (hand-picked games that feel alike).
 - Lists a game's **apps and digital versions** on its Apps tab, in two groups: **Play digitally** (Board Game Arena, Steam, full app versions, fan-made clones) and **Companion** (apps you use with the physical game, such as scorers, trackers and required apps). Paste any link yourself, or press **Find apps** to search BoardGameGeek, Board Game Arena, Steam, the App Store and GitHub (for fan-made versions). One tap moves a link to the other group.
 - Picks a game for you when you can't decide ("What should we play?").
 - Adds a new game for you: paste its BoardGameGeek link, and it fetches the details, cover and videos (both hosting options below include this). Only games found on BoardGameGeek can be added.
@@ -91,6 +92,8 @@ There is no login: anyone on your home network can open it. Don't open its port 
 **Installing to the home screen and offline use** need a secure (https) address, which these plain home addresses are not. Everything else works.
 
 ## Update
+
+**6 December 2026 (v1.53.0 to v1.53.2):** The **Similar** tab is rebuilt. *Plays like* now finds the closest games you own from their BoardGameGeek mechanisms (rare and game-defining ones count more), weight, players and length, and works for games you add later too. *Same feel* keeps the hand-picked matches. Each game shows its box cover and one short line; point at it for the details. A game added without BoardGameGeek details gets a button to fetch them.
 
 **6 December 2026 (v1.50.0 to v1.51.2):** A new **Apps** tab on every game page, between Videos and Photos. It lists digital versions, companion apps and fan-made versions of the game, grouped into *Play digitally* and *Companion*. Paste a link, or press **Find apps** (needs the helper) for suggestions from BoardGameGeek, Board Game Arena, Steam, the App Store and GitHub. A few sample games now come with app links too.
 

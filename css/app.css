@@ -507,6 +507,12 @@ a.item:hover { border-color: rgba(243, 239, 231, 0.35); background: rgba(43, 38,
 .similar { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
 .similar button.item { text-align: left; cursor: pointer; font: inherit; color: inherit; }
 .similar button.item:hover { border-color: rgba(243, 239, 231, 0.35); background: rgba(43, 38, 57, 0.7); }
+.similar.simgrid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.similar .simcard { display: grid; grid-template-columns: 52px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 12px; row-gap: 3px; align-items: center; padding: 8px 12px 8px 8px; }
+.simcard .simbox { grid-row: 1 / 3; width: 52px; height: 52px; display: grid; place-items: center; }
+.simcard .simbox img { max-width: 52px; max-height: 52px; border-radius: 5px; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.28); object-fit: contain; }
+.simcard b { align-self: end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.simcard small { align-self: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
 /* ---- sheets (dialogs) ---------------------------------------------------- */
 dialog.sheet {
