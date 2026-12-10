@@ -1166,11 +1166,11 @@ const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'],
  *  (1.53.4): drop the oldest when adding one. The full history is in CHANGELOG.md. */
 const UPDATES_MAX = 5;
 const UPDATES = [
+  ['1.55.7', '10/dec/2026', 'The sample shelf has 23 games now: three more Owned games sit on the cull list, each with its reason.'],
   ['1.55.6', '10/dec/2026', 'The sample shelf now has 20 games: ten Owned, plus 3 Sold, 3 Given away and 4 on the Wishlist, so every tab has something to see.'],
   ['1.55.5', '6/dec/2026', 'What should we play?: says “today” during the day and “tonight” from 5 pm: Today you play, Not today, and so on.'],
   ['1.55.4', '6/dec/2026', 'What should we play?: only tonight’s game spins, its own box cover blurred until it slows down. Quicker to start, however many games you have.'],
   ['1.55.3', '6/dec/2026', 'What should we play?: the box keeps turning at an even pace right up to the landing, without the long slow crawl or the glowing oval behind it.'],
-  ['1.55.2', '6/dec/2026', 'What should we play?: the spinning box shows your real box covers, each at its own shape, blurred until it slows down.'],
 ];
 let settingsTab = 'backup';
 function paintSettingsTabs(tab) {

@@ -20,7 +20,7 @@ export const source = () => (local ? 'device' : 'empty');
 export const getIndex = () => Promise.resolve(local ? local.index : emptyIndex());
 export const getCollection = () => Promise.resolve(local ? local.collection : emptyColl());
 
-/** The small sample shelf that comes with the app (sample/): 20 games: ten Owned (rated 3 to 5 stars) plus 3 Sold, 3 Given away and 4 on the Wishlist. Resolves when it is stored. */
+/** The small sample shelf that comes with the app (sample/): 23 games: ten Owned (rated 3 to 5 stars), 3 more Owned on the cull list, 3 Sold, 3 Given away and 4 on the Wishlist. Resolves when it is stored. */
 export async function loadSample(onProgress = () => {}) {
   const get = async (f) => {
     const r = await fetch(`sample/${f}`);
@@ -31,7 +31,7 @@ export async function loadSample(onProgress = () => {}) {
   const lib = await get('library.json');
   await importLibrary(lib, 'replace');
   onProgress('Adding the ratings…', 0.2);
-  await status.importRecords((await get('statuses.json')).statuses, 'replace');          // Owned, Sold, Given away and Wishlist games, with ratings
+  await status.importRecords((await get('statuses.json')).statuses, 'replace');          // Owned (some on the cull list), Sold, Given away and Wishlist games, with ratings
   onProgress('Loading box covers…', 0.4);
   await images.importPack(await get('covers.pack.json'));       // covers only: the BGG photo on a game page is shown straight from BGG (1.46.2)
   onProgress('Adding app links…', 0.9);
