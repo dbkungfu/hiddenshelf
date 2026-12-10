@@ -7,7 +7,10 @@ import { el, fxOn } from './util.js';
 import { confetti } from './fx.js';
 import { sfx } from './sfx.js';
 
-const CAPTIONS = ['Shuffling the shelf…', 'Rolling the dice…', 'And tonight’s game is…'];
+// 'tonight' from 5 pm until 4 am, otherwise 'today' (1.55.5)
+export const when = (d = new Date()) => (d.getHours() >= 17 || d.getHours() < 4 ? 'tonight' : 'today');
+const cap = (w) => w[0].toUpperCase() + w.slice(1);
+const captions = () => ['Shuffling the shelf…', 'Rolling the dice…', `And ${when()}’s game is…`];
 const SPIN_MS = 5200;
 const EASE = [0.25, 0.45, 0.6, 1];                  // the spin's slow-down; the whooshes follow the same curve
 let run = 0;
@@ -133,7 +136,7 @@ const coverButton = ({ g, coverOf, onOpen }) => el('button', { class: 'pk-cover'
 async function spin(stage, L, { g, coverOf, onOpen }, alive) {
   // only the chosen game's own cover spins (1.55.4): the pick is made before the spin, and just that one cover is
   // loaded and decoded first, so it is the real box at its own shape from the first turn, however big the shelf
-  L.line.className = 'pk-kicker pk-cap in'; L.line.textContent = CAPTIONS[0];
+  L.line.className = 'pk-kicker pk-cap in'; L.line.textContent = captions()[0];
   const mine = await Promise.race([
     Promise.resolve(coverOf(g)).then((u) => u && new Promise((ok) => {
       const im = new Image(); im.onload = () => ok({ u, r: im.naturalWidth / im.naturalHeight || 0.8 }); im.onerror = () => ok(null); im.src = u;
@@ -164,6 +167,7 @@ async function spin(stage, L, { g, coverOf, onOpen }, alive) {
   // each half turn the face turned away from you gets the next cover; the last turns show only the chosen one
   const halves = passTimes(total, 180);
   sfx('spin', { ticks: halves, end: SPIN_MS });
+  const CAPTIONS = captions();
   CAPTIONS.forEach((t, i) => setTimeout(() => {
     if (!alive()) return;
     L.line.className = 'pk-kicker pk-cap';
@@ -190,7 +194,7 @@ function finish(L, { g, meta, fits, onAgain, onVeto, onChange, onOpen }, cinemat
   L.wrap.classList.add('shown');
   if (cinematic) L.wrap.classList.add('cine');
   L.line.className = 'pk-kicker';
-  L.line.textContent = 'Tonight you play';
+  L.line.textContent = `${cap(when())} you play`;
   const title = el('h3', { class: 'pk-title', 'aria-label': g.title });
   [...g.title].forEach((ch, i) => title.append(el('span', { 'aria-hidden': 'true', style: `--i:${i}`, text: ch === ' ' ? ' ' : ch })));
   L.rest.replaceChildren(...[title,
@@ -199,7 +203,7 @@ function finish(L, { g, meta, fits, onAgain, onVeto, onChange, onOpen }, cinemat
     el('div', { class: 'btns pk-btns' }, ...[
       el('button', { class: 'btn accent', type: 'button', text: 'Let’s play', onclick: onOpen }),
       el('button', { class: 'btn ghost', type: 'button', text: 'Roll again', onclick: onAgain }),
-      onVeto ? el('button', { class: 'btn ghost', type: 'button', title: 'Leave this game out for the rest of the evening and roll again', text: 'Not tonight', onclick: onVeto }) : null].filter(Boolean)),
+      onVeto ? el('button', { class: 'btn ghost', type: 'button', title: `Leave this game out for the rest of ${when() === 'tonight' ? 'the evening' : 'the day'} and roll again`, text: `Not ${when()}`, onclick: onVeto }) : null].filter(Boolean)),
     onChange ? el('button', { class: 'pk-change', type: 'button', text: 'Change choices', onclick: onChange }) : null].filter(Boolean));
   if (cinematic) {
     confetti(L.slot, { count: 130, power: 1.35 });

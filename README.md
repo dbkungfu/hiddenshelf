@@ -2,7 +2,7 @@
 
 **A private home for your board game collection.** Keep track of the games you own, sold or gave away, and browse them on a shelf that looks like the real thing.
 
-**Demo:** <https://dbkungfu.github.io/hiddenshelf/>. Click **Sample board games (10)** to try it. The demo is a plain web page without the helper, so **Add a game**, **Find videos**, **Find apps** and syncing between devices are not there, and anything you change stays only in your own browser. To use it for real, host it yourself (see below).
+**Demo:** <https://dbkungfu.github.io/hiddenshelf/>. Click **Sample board games (20)** to try it. The demo is a plain web page without the helper, so **Add a game**, **Find videos**, **Find apps** and syncing between devices are not there, and anything you change stays only in your own browser. To use it for real, host it yourself (see below).
 
 ![Pick a game and its page flips open from where it sits, then a band of gold light wipes it away in a drift of star dust](docs/hidden-shelf-demo.gif)
 
@@ -45,8 +45,8 @@ Click a picture to see it larger.
 
 Hidden Shelf comes with **no games of its own**. The first time you open it, the shelf is empty and offers two buttons:
 
-- **Sample board games (10)** loads ten recent games (Magical Athlete, Tag Team, Compile: Main 1, Kabuto Sumo: Sakura Slam, SETI, DroPolter, Come Sail Away!, Sky Team, Long Shot: The Dice Game and Clank!: Catacombs), each with a rating of 3 to 5 stars so you can try the filters and the shining star on the game page. They live in the `sample/` folder. Four of them (Sky Team, Tag Team, Compile: Main 1 and Magical Athlete) also come with a few links on their Apps tab.
-- The sample includes the ten box covers but no copies of BoardGameGeek gallery photos (those belong to the BGG users who took them); a game page shows its BGG photo straight from BoardGameGeek.
+- **Sample board games (20)** loads ten recent Owned games (Magical Athlete, Tag Team, Compile: Main 1, Kabuto Sumo: Sakura Slam, SETI, DroPolter, Come Sail Away!, Sky Team, Long Shot: The Dice Game and Clank!: Catacombs), each with a rating of 3 to 5 stars so you can try the filters and the shining star on the game page. They live in the `sample/` folder. Four of them (Sky Team, Tag Team, Compile: Main 1 and Magical Athlete) also come with a few links on their Apps tab. It also adds ten games with other statuses, so every tab has something in it: 3 Sold (Regicide, In Front of the Elevators, Black Orchestra), 3 Given away (Sausage Sizzle!, Risk, Mini Rogue) and 4 on the Wishlist (Hit Z Road, Agricola: All Creatures Big and Small, Jaipur, Palm Island).
+- The sample includes all 20 box covers but no copies of BoardGameGeek gallery photos (those belong to the BGG users who took them); a game page shows its BGG photo straight from BoardGameGeek.
 - **Restore a backup (.zip)** brings back your own shelf from a backup made with "Export everything". That backup carries your games, their box art and photos, and all your records, so it also fills a blank app on another device.
 
 Your games are stored in your own browser, not in the app's files. "Reset Hidden Shelf" empties the shelf again.
