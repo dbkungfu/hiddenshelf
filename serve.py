@@ -97,20 +97,92 @@ def lan_addresses():
 # YouTube channels whose how-to-play videos are listed first when a game is added
 # Channels whose videos are picked live in channels.json next to this file (1.47.1), by @handle only (unique and
 # permanent; display names have look-alikes). Read again whenever the file changes, so editing it is enough.
-CHANNELS_FILE = os.path.join(ROOT, "channels.json")
-_channels = {"mtime": None, "list": []}
+# Since 1.56.0 the list can be changed in the app (menu, YouTube channels tab). Changes are written to the data folder
+# when there is one (a home server: app updates replace the app folder, the data folder is kept), otherwise to the
+# app's own channels.json. The app's copy is the starting list until the first change.
+APP_CHANNELS = os.path.join(ROOT, "channels.json")
+CHANNELS_FILE = APP_CHANNELS   # kept for older tools; see channels_path()
+_channels = {"key": None, "rows": []}
+_channels_lock = threading.Lock()
+
+
+def _user_channels_file():
+    return os.path.join(DATA, "channels.json") if DATA else APP_CHANNELS
+
+
+def channels_path():
+    """The file the list is read from: your changed copy if there is one, else the app's starting list."""
+    mine = _user_channels_file()
+    return mine if os.path.exists(mine) else APP_CHANNELS
+
+
+def channel_rows():
+    """[{handle, name}], as in the file. Read again whenever the file or its place changes."""
+    path = channels_path()
+    try:
+        key = (path, os.path.getmtime(path))
+        if key != _channels["key"]:
+            with open(path, encoding="utf-8") as f:
+                rows = json.load(f).get("channels", [])
+            rows = [r if isinstance(r, dict) else {"handle": str(r), "name": str(r)} for r in rows if r]
+            _channels.update(key=key, rows=[{"handle": r["handle"], "name": r.get("name") or r["handle"]} for r in rows])
+    except (OSError, ValueError, KeyError) as e:
+        print(f"{os.path.basename(path)} could not be read ({e}); using the last good list", flush=True)
+    return _channels["rows"]
 
 
 def preferred_channels():
-    try:
-        mt = os.path.getmtime(CHANNELS_FILE)
-        if mt != _channels["mtime"]:
-            with open(CHANNELS_FILE, encoding="utf-8") as f:
-                rows = json.load(f).get("channels", [])
-            _channels.update(mtime=mt, list=[r["handle"] if isinstance(r, dict) else str(r) for r in rows if r])
-    except (OSError, ValueError, KeyError) as e:
-        print(f"channels.json could not be read ({e}); using the last good list", flush=True)
-    return _channels["list"]
+    return [r["handle"] for r in channel_rows()]
+
+
+def save_channel_rows(rows):
+    path = _user_channels_file()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"channels": rows}, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def _handle_of(text):
+    """'@WatchItPlayed', 'WatchItPlayed' or a youtube.com/@WatchItPlayed link -> '@WatchItPlayed', or '' if it is none of those."""
+    t = (text or "").strip()
+    m = re.search(r"youtube\.com/(@[A-Za-z0-9._-]{3,30})", t)
+    if m:
+        return m.group(1)
+    t = t if t.startswith("@") else "@" + t
+    return t if re.fullmatch(r"@[A-Za-z0-9._-]{3,30}", t) else ""
+
+
+def change_channels(req):
+    """{'add': '@handle or link'} or {'remove': '@handle'}. Returns (status, body)."""
+    with _channels_lock:
+        rows = [dict(r) for r in channel_rows()]
+        have = {r["handle"].lower() for r in rows}
+        if req.get("remove"):
+            h = str(req["remove"]).lower()
+            if h not in have:
+                return 404, {"error": "That channel is not on the list."}
+            rows = [r for r in rows if r["handle"].lower() != h]
+        elif req.get("add"):
+            h = _handle_of(str(req["add"]))
+            if not h:
+                return 400, {"error": "Type the channel's @handle, like @WatchItPlayed, or paste its YouTube link."}
+            if h.lower() in have:
+                return 409, {"error": "That channel is already on the list."}
+            try:
+                found = lookup.channel_info(h)
+            except Exception as e:
+                return 502, {"error": f"Could not reach YouTube to check that channel ({str(e)[:80]}). Please try again."}
+            if not found:
+                return 404, {"error": f"YouTube has no channel called {h}. Check the handle on the channel's page."}
+            rows.append(found)
+        else:
+            return 400, {"error": "Nothing to change."}
+        save_channel_rows(rows)
+        _channels["key"] = None
+        return 200, {"channels": channel_rows()}
 
 
 # "Send to phone": the PC's own page hands over a backup zip, a phone on the home network fetches it.
@@ -167,6 +239,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path)
         if u.path.startswith("/api/sync/"):
             return self._sync_post(u)
+        if u.path == "/api/channels":            # add or remove a YouTube channel (1.56.0)
+            if not self._may_send():
+                return self._send(403, {"error": "Only this PC, or a device on the home network when this is the home server, can change the channels."})
+            size = int(self.headers.get("Content-Length") or 0)
+            try:
+                req = json.loads(self.rfile.read(size) if 0 < size < 10_000 else b"{}")
+                assert isinstance(req, dict)
+            except (ValueError, AssertionError):
+                return self._send(400, {"error": "Nothing to change."})
+            code, body = change_channels(req)
+            return self._send(code, body)
         if u.path != "/api/handoff":
             return self._send(404, {"error": "unknown"})
         if not self._may_send():
@@ -194,6 +277,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return super().do_GET()
         q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
         try:
+            if u.path == "/api/channels":           # the YouTube channels videos are picked from (1.56.0)
+                return self._send(200, {"channels": channel_rows(), "editable": self._may_send(), "changed": channels_path() != APP_CHANNELS})
             if u.path == "/api/ping":
                 return self._send(200, {"lookup": True, "send": self._may_send(), "server": SERVER})
             if u.path == "/api/sync":                    # what the server holds, and the version of each part

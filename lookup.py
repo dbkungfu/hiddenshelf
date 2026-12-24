@@ -30,6 +30,23 @@ def _get(url, headers=None, binary=False, ttl=600):
     return out
 
 
+def channel_info(handle):
+    """{'handle', 'name'} for a YouTube channel @handle, or None if YouTube has no such channel (1.56.0)."""
+    url = "https://www.youtube.com/" + urllib.parse.quote(handle)
+    try:
+        h = _get(url, {"Accept-Language": "en-US,en;q=0.9", "Cookie": "CONSENT=YES+1"}, ttl=3600)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+    m = re.search(r'<meta property="og:title" content="([^"]+)"', h) or re.search(r"<title>(.*?)(?: - YouTube)?</title>", h, re.S)
+    if not m:
+        return None
+    m2 = re.search(r'"canonicalBaseUrl":"/(@[^"]+)"', h)          # the handle as the channel writes it
+    real = m2.group(1) if m2 and m2.group(1).lower() == handle.lower() else handle
+    return {"handle": real, "name": html.unescape(m.group(1)).strip()}
+
+
 def _json(url, headers=None):
     return json.loads(_get(url, headers))
 

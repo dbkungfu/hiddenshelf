@@ -83,7 +83,7 @@ The script copies the app to `/opt/hidden-shelf`, runs it as the service `hidden
 - **Sync:** changes go up within seconds; other devices pick them up when opened, or every 30 seconds while on screen. Where two devices changed the same game, the newest change wins. Changes made while the server is unreachable go up when it is back.
 - **Your data:** `/opt/hidden-shelf/data`. Updates never touch it, and the server keeps the last 5 versions of each data file.
 - **Update:** `git pull`, then run `sudo bash install-linux.sh` again.
-- **YouTube channels:** the videos picked for a game come only from the channels listed in `channels.json` (by @handle). Edit that file to add or remove channels; the helper notices the change by itself.
+- **YouTube channels:** the videos picked for a game come only from a list of YouTube channels (by @handle). Add or remove them in the app: the menu, **YouTube channels** tab. On a home server your changes are kept in the data folder (`data/channels.json`), so updates don't undo them; the app's own `channels.json` is only the starting list.
 - **Check on it:** `systemctl status hidden-shelf` and `journalctl -u hidden-shelf`.
 - **Remove it:** `sudo bash install-linux.sh --uninstall` (keeps your shelf data; add `--purge` to delete that too).
 
@@ -92,6 +92,8 @@ There is no login: anyone on your home network can open it. Don't open its port 
 **Installing to the home screen and offline use** need a secure (https) address, which these plain home addresses are not. Everything else works.
 
 ## Update
+
+**24 December 2026 (v1.56.0):** New **YouTube channels** tab in the menu: see the channels videos are picked from, and add or remove channels right in the app instead of editing `channels.json`. On a home server your changes are kept in the data folder, so updates don't undo them.
 
 **6 December 2026 (v1.53.0 to v1.53.2):** The **Similar** tab is rebuilt. *Plays like* now finds the closest games you own from their BoardGameGeek mechanisms (rare and game-defining ones count more), weight, players and length, and works for games you add later too. *Same feel* keeps the hand-picked matches. Each game shows its box cover and one short line; point at it for the details. A game added without BoardGameGeek details gets a button to fetch them.
 

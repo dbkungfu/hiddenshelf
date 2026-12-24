@@ -29,6 +29,7 @@ import { stamp } from './stamp.js';
 import { renderStats } from './stats.js';
 import { initPeek } from './peek.js';
 import { playPick, stopPick, when } from './pickstage.js';
+import { renderChannels } from './channels.js';
 
 // ---------------------------------------------------------------------------
 // state
@@ -1161,11 +1162,12 @@ function renderKeys(body) {
 }
 
 // ---- the menu: one window with tabs ----
-const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'], ['howto', 'How to use'], ['keys', 'Shortcuts'], ['about', 'About'], ['updates', 'Update']];
+const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'], ['howto', 'How to use'], ['keys', 'Shortcuts'], ['about', 'About'], ['channels', 'YouTube channels'], ['updates', 'Update']];
 /** News for the Update tab (1.49.2), newest first: [version, date, text]. Keep each one short, and only the latest 5
  *  (1.53.4): drop the oldest when adding one. The full history is in CHANGELOG.md. */
 const UPDATES_MAX = 5;
 const UPDATES = [
+  ['1.56.0', '24/dec/2026', 'New YouTube channels tab in the menu: see the channels videos are picked from, and add or remove them without editing channels.json.'],
   ['1.55.7', '10/dec/2026', 'The sample shelf has 23 games now: three more Owned games sit on the cull list, each with its reason.'],
   ['1.55.6', '10/dec/2026', 'The sample shelf now has 20 games: ten Owned, plus 3 Sold, 3 Given away and 4 on the Wishlist, so every tab has something to see.'],
   ['1.55.5', '6/dec/2026', 'What should we play?: says “today” during the day and “tonight” from 5 pm: Today you play, Not today, and so on.'],
@@ -1326,6 +1328,7 @@ async function renderSettings(animate = false) {
   paintSettingsTabs(tab);
   if (tab === 'backup') body.replaceChildren(...backupTab);
   else if (tab === 'about') body.replaceChildren(...aboutTab);
+  else if (tab === 'channels') renderChannels(body, { helper: lookupOn, simple: isSimple() });
   else if (tab === 'updates') body.replaceChildren(el('section', { class: 'sec' }, el('h3', { text: 'Update' }),
     ...UPDATES.slice(0, UPDATES_MAX).map(([ver, date, text]) => el('div', { class: 'upd-item' }, el('p', { class: 'upd-head', text: `v${ver}\u00a0\u00a0${date}` }), el('p', { text })))));
   else if (tab === 'glance') renderStats(body, S.games, statsApi, animate);

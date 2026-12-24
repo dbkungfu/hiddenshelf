@@ -1648,3 +1648,11 @@ dialog.sheet#pick::backdrop { background: #050408; }
   dialog.sheet#pick { margin: 0; width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .pk-go, .pk-spot { animation: none; } }
+
+/* YouTube channels tab (1.56.0) */
+.yt-add { margin: 6px 0 12px; }
+.yt-list { display: grid; gap: 2px; }
+.yt-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); }
+.yt-row:first-child { border-top: 0; }
+.yt-name { min-width: 0; font-size: 14px; }
+.yt-name a { color: var(--smoke); font-size: 13px; margin-left: 4px; }
