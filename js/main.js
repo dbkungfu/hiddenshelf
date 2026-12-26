@@ -1167,6 +1167,9 @@ const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'],
  *  (1.53.4): drop the oldest when adding one. The full history is in CHANGELOG.md. */
 const UPDATES_MAX = 5;
 const UPDATES = [
+  ['1.57.2', '26/dec/2026', 'Backup and sync now says that Export everything includes your game files, and that RESET leaves them alone.'],
+  ['1.57.1', '26/dec/2026', 'How to play tab: My files now comes below Learn to play.'],
+  ['1.57.0', '26/dec/2026', 'My files on a game’s How to play tab: upload rulebooks, player aids, variants and campaigns (PDF or images). They are kept in the helper’s folder for every device, and Export everything now includes them.'],
   ['1.56.0', '24/dec/2026', 'New YouTube channels tab in the menu: see the channels videos are picked from, and add or remove them without editing channels.json.'],
   ['1.55.7', '10/dec/2026', 'The sample shelf has 23 games now: three more Owned games sit on the cull list, each with its reason.'],
   ['1.55.6', '10/dec/2026', 'The sample shelf now has 20 games: ten Owned, plus 3 Sold, 3 Given away and 4 on the Wishlist, so every tab has something to see.'],
@@ -1266,7 +1269,7 @@ async function renderSettings(animate = false) {
     syncSec,
     el('section', { class: 'sec' },
       el('h3', { text: 'Backup and sync' }),
-      el('p', { text: `Your status changes, photos and videos live in this browser (${status.size()} status changes, ${mediaSum.photos} photos, ${mediaSum.videos} videos so far). Export everything into one zip file to keep a backup or to move it to your other device. ${simple ? 'To bring a backup back, allow editing first (the lock at the top).' : 'To bring it back, choose that zip with Restore; you will be asked whether to merge or replace.'}` }),
+      el('p', { text: `Your status changes, photos and videos live in this browser (${status.size()} status changes, ${mediaSum.photos} photos, ${mediaSum.videos} videos so far). Export everything into one zip file to keep a backup or to move it to your other device.${lookupOn ? ' The zip also includes the game files (rulebooks, player aids, variants and campaigns) kept by the helper, so it can be large. Those files are not copied between devices: every device opens them from the helper.' : ''} ${simple ? 'To bring a backup back, allow editing first (the lock at the top).' : 'To bring it back, choose that zip with Restore; you will be asked whether to merge or replace.'}` }),
       el('div', { class: 'btns' }, zipBtn, importBtn, sendBtn, getBtn),
       sendBtn ? el('p', { style: 'margin-top:10px', text: 'Send to client puts this shelf on another device on the same Wi-Fi (a phone, a tablet, another computer): a QR code opens it there. On a PC the server is the helper started with start-lan.bat.' }) : null,
       getBtn ? el('p', { style: 'margin-top:10px', text: 'Get my shelf from the server fetches what another device sent with Send to client, and asks whether to merge or replace.' }) : null,
@@ -1290,7 +1293,7 @@ async function renderSettings(animate = false) {
       el('h3', { text: 'Reset Hidden Shelf' }),
       el('p', { text: simple
         ? 'This erases everything on this device after making a backup. To use it, allow editing first (the lock at the top).'
-        : 'Start again from nothing. It first makes the same backup zip as "Export everything", and only after that has finished and you type RESET does it erase every record, photo, video, cover and setting on this device.' }),
+        : 'Start again from nothing. It first makes the same backup zip as "Export everything", and only after that has finished and you type RESET does it erase every record, photo, video, cover and setting on this device. Game files kept by the helper are not touched.' }),
       ...(simple ? [] : [el('div', { class: 'btns' }, el('button', { class: 'btn ghost danger-outline', type: 'button', text: 'RESET Everything',
         onclick: () => openReset({ summary: { statuses: status.size(), photos: mediaSum.photos, videos: mediaSum.videos, covers: mediaSum.covers || 0 } }) }))])),
   ];

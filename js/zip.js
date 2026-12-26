@@ -44,7 +44,7 @@ export async function makeZip(files) {
     const crc = crc32(raw);
     let data = raw;
     let method = 0;
-    if (canStream && raw.length > 256) {
+    if (canStream && raw.length > 256 && !f.store) {        // store: already compressed (PDF, JPG), kept as it is
       try { data = await pipe(raw, new CompressionStream('deflate-raw')); method = 8; } catch { data = raw; method = 0; }
     }
     const lh = new DataView(new ArrayBuffer(30));

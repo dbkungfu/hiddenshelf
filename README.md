@@ -83,6 +83,7 @@ The script copies the app to `/opt/hidden-shelf`, runs it as the service `hidden
 - **Sync:** changes go up within seconds; other devices pick them up when opened, or every 30 seconds while on screen. Where two devices changed the same game, the newest change wins. Changes made while the server is unreachable go up when it is back.
 - **Your data:** `/opt/hidden-shelf/data`. Updates never touch it, and the server keeps the last 5 versions of each data file.
 - **Update:** `git pull`, then run `sudo bash install-linux.sh` again.
+- **Game files:** rulebooks, player aids, variants and campaigns you upload on a game's How to play tab are kept by the helper: in `data/files` on a home server (updates don't touch it), or in a `data/files` folder beside the app folder on a PC, one folder per game and category. Export everything includes them.
 - **YouTube channels:** the videos picked for a game come only from a list of YouTube channels (by @handle). Add or remove them in the app: the menu, **YouTube channels** tab. On a home server your changes are kept in the data folder (`data/channels.json`), so updates don't undo them; the app's own `channels.json` is only the starting list.
 - **Check on it:** `systemctl status hidden-shelf` and `journalctl -u hidden-shelf`.
 - **Remove it:** `sudo bash install-linux.sh --uninstall` (keeps your shelf data; add `--purge` to delete that too).
@@ -92,6 +93,8 @@ There is no login: anyone on your home network can open it. Don't open its port 
 **Installing to the home screen and offline use** need a secure (https) address, which these plain home addresses are not. Everything else works.
 
 ## Update
+
+**26 December 2026 (v1.57.0):** New **My files** section on a game's How to play tab: upload rulebooks, player aids, variants and campaigns (PDF or images), sorted by category. They are kept in the helper's folder so every device sees them, and **Export everything** now includes them.
 
 **24 December 2026 (v1.56.0):** New **YouTube channels** tab in the menu: see the channels videos are picked from, and add or remove channels right in the app instead of editing `channels.json`. On a home server your changes are kept in the data folder, so updates don't undo them.
 

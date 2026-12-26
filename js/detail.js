@@ -11,6 +11,7 @@ import { isSimple, onMode } from './mode.js';
 import { sfx } from './sfx.js';
 import * as library from './library.js';
 import { confetti, lightSweep, unsweep } from './fx.js';
+import { filesSection } from './gamefiles.js';
 
 let collectionP = null;
 export function loadCollection() {
@@ -692,6 +693,7 @@ function buildBody(g, c) {
   if (ed.length) learn.push(el('p', { class: 'quiet', style: 'margin-top:14px', text: `Your edition and expansions are not recorded, so check these against your copy. ${ed[0]}` }));
   learn.push(el('div', { id: 'howVideos' }));                   // filled by renderHowVideos once the page is up
   how.push(section('Learn to play', learn));
+  how.push(filesSection(g, { helper: !!deps?.lookupOn?.(), simple: isSimple() }));   // My files, below Learn to play (1.57.1)
 
   // similar (1.53.0): "Plays like" computed from BGG data on your current shelf, "Same feel" from the researched picks
   similar.push(...similarNodes(g, c.similar_games_owned || []));
@@ -841,6 +843,7 @@ function basicHowTo(g) {
     el('div', { class: 'btns', style: 'margin-bottom:14px' }, btns),
     el('div', { id: 'howVideos' }),
     el('p', { class: 'quiet', style: 'margin-top:10px', text: 'This game has no researched rules help yet, so there is no list of rules people often get wrong. The links go to the rulebook and videos that other players have shared.' })));
+  nodes.push(filesSection(g, { helper: !!deps?.lookupOn?.(), simple: isSimple() }));   // My files, below Learn to play (1.57.1)
   return nodes;
 }
 

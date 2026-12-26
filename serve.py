@@ -59,6 +59,123 @@ def _write_atomic(path, data):
     os.replace(tmp, path)
 
 
+# ---- game files (1.57.0): rulebooks, player aids, variants and campaigns uploaded to a game ----------------------
+# Kept by the helper, not in the browser, so every device sees the same files: in <data>/files on a home server, or in
+# a "data/files" folder beside the app folder on a PC. Laid out for people too: files/<Game> [id]/<Category>/<name>.
+# files/index.json lists them: {"files": [{id, game, cat, name, size, type, path, added_at}]}.
+FILES_DIR = os.path.join(DATA or os.path.join(os.path.dirname(ROOT), "data"), "files")
+FILE_CATS = {"rulebook": "Rulebook", "aid": "Player aid", "variant": "Variant", "campaign": "Campaign"}
+FILE_TYPES = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
+FILE_MAX = 150 * 1024 * 1024
+_files_lock = threading.Lock()
+
+
+def _files_index():
+    try:
+        with open(os.path.join(FILES_DIR, "index.json"), encoding="utf-8") as f:
+            return json.load(f).get("files", [])
+    except (OSError, ValueError):
+        return []
+
+
+def _files_save(rows):
+    os.makedirs(FILES_DIR, exist_ok=True)
+    _write_atomic(os.path.join(FILES_DIR, "index.json"), json.dumps({"files": rows}, indent=1, ensure_ascii=False).encode("utf-8"))
+
+
+def _safe_name(s, limit=80):
+    s = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_", str(s or "")).strip(" .")
+    return s[:limit].strip(" .") or "file"
+
+
+def _looks_like(data, ext):
+    head = data[:16]
+    if ext == ".pdf":
+        return b"%PDF" in data[:1024]
+    if ext in (".jpg", ".jpeg"):
+        return head[:3] == b"\xff\xd8\xff"
+    if ext == ".png":
+        return head[:8] == b"\x89PNG\r\n\x1a\n"
+    if ext == ".webp":
+        return head[:4] == b"RIFF" and head[8:12] == b"WEBP"
+    return False
+
+
+def files_public(rows):
+    return [{k: r[k] for k in ("id", "game", "cat", "name", "size", "type", "added_at") if k in r} for r in rows]
+
+
+def file_add(q, data):
+    """Save one uploaded file. q: game, title, cat, name, and (when restoring a backup) id and added_at. -> (code, body)"""
+    game, cat, name = q.get("game", "").strip(), q.get("cat", ""), _safe_name(q.get("name", ""))
+    ext = os.path.splitext(name)[1].lower()
+    if not game or len(game) > 120:
+        return 400, {"error": "Which game is this file for?"}
+    if cat not in FILE_CATS:
+        return 400, {"error": "Choose rulebook, player aid, variant or campaign."}
+    if ext not in FILE_TYPES or not _looks_like(data, ext):
+        return 415, {"error": f"{name} is not a PDF, JPG, PNG or WebP file."}
+    with _files_lock:
+        rows = _files_index()
+        fid = q.get("id") or ""
+        if fid and not re.fullmatch(r"[a-z0-9]{6,32}", fid):
+            fid = ""
+        if fid and any(r["id"] == fid for r in rows):
+            return 200, {"file": files_public([r for r in rows if r["id"] == fid])[0], "existed": True}
+        fid = fid or os.urandom(6).hex()
+        title = _safe_name(q.get("title") or game, 60)
+        folder = os.path.join(FILES_DIR, f"{title} [{_safe_name(game, 40)}]", FILE_CATS[cat])
+        os.makedirs(folder, exist_ok=True)
+        stem, n, target = os.path.splitext(name)[0], 1, os.path.join(folder, name)
+        while os.path.exists(target):
+            n += 1
+            target = os.path.join(folder, f"{stem} ({n}){ext}")
+        _write_atomic(target, data)
+        row = {"id": fid, "game": game, "cat": cat, "name": os.path.basename(target), "size": len(data), "type": FILE_TYPES[ext],
+               "path": os.path.relpath(target, FILES_DIR).replace(os.sep, "/"), "added_at": q.get("added_at") or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+        rows.append(row)
+        _files_save(rows)
+    return 200, {"file": files_public([row])[0]}
+
+
+def file_change(fid, req):
+    """{'cat': ...} moves a file to another category; {'delete': true} removes it. -> (code, body)"""
+    with _files_lock:
+        rows = _files_index()
+        row = next((r for r in rows if r["id"] == fid), None)
+        if not row:
+            return 404, {"error": "That file is not there any more."}
+        src = os.path.join(FILES_DIR, row["path"])
+        if req.get("delete"):
+            try:
+                os.remove(src)
+            except FileNotFoundError:
+                pass
+            try:                                         # tidy up empty category and game folders
+                os.removedirs(os.path.dirname(src))
+            except OSError:
+                pass
+            rows = [r for r in rows if r["id"] != fid]
+        elif req.get("cat") in FILE_CATS and req["cat"] != row["cat"]:
+            folder = os.path.join(os.path.dirname(os.path.dirname(src)), FILE_CATS[req["cat"]])
+            os.makedirs(folder, exist_ok=True)
+            stem, ext = os.path.splitext(row["name"])
+            n, target = 1, os.path.join(folder, row["name"])
+            while os.path.exists(target):
+                n += 1
+                target = os.path.join(folder, f"{stem} ({n}){ext}")
+            os.replace(src, target)
+            try:
+                os.removedirs(os.path.dirname(src))
+            except OSError:
+                pass
+            row.update(cat=req["cat"], name=os.path.basename(target), path=os.path.relpath(target, FILES_DIR).replace(os.sep, "/"))
+        else:
+            return 400, {"error": "Nothing to change."}
+        _files_save(rows)
+    return 200, {"files": files_public(rows)}
+
+
 def sync_put(part, base, data):
     """Store a new version of one part if the client had the latest one (base). Returns (ok, version)."""
     with _sync_lock:
@@ -239,6 +356,25 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path)
         if u.path.startswith("/api/sync/"):
             return self._sync_post(u)
+        if u.path == "/api/files" or u.path.startswith("/api/files/"):     # game files (1.57.0)
+            if not self._may_send():
+                return self._send(403, {"error": "Only this PC, or a device on the home network when this is the home server, can change game files."})
+            size = int(self.headers.get("Content-Length") or 0)
+            if u.path == "/api/files":
+                if size <= 0:
+                    return self._send(400, {"error": "That file is empty."})
+                if size > FILE_MAX:
+                    return self._send(413, {"error": f"That file is over {FILE_MAX // (1024 * 1024)} MB, too big to keep here."})
+                q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+                code, body = file_add(q, self.rfile.read(size))
+                return self._send(code, body)
+            try:
+                req = json.loads(self.rfile.read(size) if 0 < size < 10_000 else b"{}")
+                assert isinstance(req, dict)
+            except (ValueError, AssertionError):
+                return self._send(400, {"error": "Nothing to change."})
+            code, body = file_change(u.path.rsplit("/", 1)[-1], req)
+            return self._send(code, body)
         if u.path == "/api/channels":            # add or remove a YouTube channel (1.56.0)
             if not self._may_send():
                 return self._send(403, {"error": "Only this PC, or a device on the home network when this is the home server, can change the channels."})
@@ -277,6 +413,29 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return super().do_GET()
         q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
         try:
+            if u.path == "/api/files":              # game files: all of them, or one game's (1.57.0)
+                rows = _files_index()
+                if q.get("game"):
+                    rows = [r for r in rows if r["game"] == q["game"]]
+                return self._send(200, {"files": files_public(rows), "editable": self._may_send()})
+            if u.path.startswith("/api/files/"):
+                row = next((r for r in _files_index() if r["id"] == u.path.rsplit("/", 1)[-1]), None)
+                path = os.path.join(FILES_DIR, row["path"]) if row else ""
+                if not row or not os.path.isfile(path):
+                    return self._send(404, {"error": "That file is not there any more."})
+                self.send_response(200)
+                self.send_header("Content-Type", row["type"])
+                self.send_header("Content-Length", str(os.path.getsize(path)))
+                self.send_header("Content-Disposition", "inline; filename*=UTF-8''" + urllib.parse.quote(row["name"]))
+                self.send_header("Cache-Control", "private, max-age=300")
+                self.end_headers()
+                with open(path, "rb") as f:
+                    while True:
+                        chunk = f.read(1 << 20)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                return
             if u.path == "/api/channels":           # the YouTube channels videos are picked from (1.56.0)
                 return self._send(200, {"channels": channel_rows(), "editable": self._may_send(), "changed": channels_path() != APP_CHANNELS})
             if u.path == "/api/ping":

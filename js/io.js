@@ -6,6 +6,7 @@ import * as images from './images.js';
 import * as media from './media.js';
 import * as library from './library.js';
 import { makeZip, readZip } from './zip.js';
+import { FILE_CATS, uploadFile } from './gamefiles.js';
 import { APP_VERSION, SCHEMA_VERSION } from './version.js';
 import { checkCompat, nowISO, debounce } from './util.js';
 import { assertEditable } from './mode.js';
@@ -92,7 +93,37 @@ export async function buildPart(part) {
 }
 
 /** The full backup zip (what "Export everything" saves), without saving it: { blob, filename }. "Send to phone" uses it too. */
-export async function buildAll(onProgress = () => {}) {
+// ---- game files in a backup (1.57.0) -----------------------------------------
+// The files live with the helper, so a backup asks it for the list and each file. In the zip they sit under
+// game-files/<Game> [id]/<Category>/<name>, listed in game-files.json so a restore can put them back.
+const CAT_LABEL = Object.fromEntries(FILE_CATS);
+const zipSafe = (s, n = 60) => String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').replace(/^[ .]+|[ .]+$/g, '').slice(0, n) || 'file';
+const titleOf = (id) => ctx.index?.games?.find((g) => g.id === id)?.title || status.get(id)?.title || id;
+
+async function gameFilesForZip(onProgress) {
+  let list;
+  try {
+    const r = await fetch('api/files', { cache: 'no-store' });
+    if (!r.ok || !(r.headers.get('Content-Type') || '').includes('json')) return [];    // no helper here: no game files
+    list = (await r.json()).files || [];
+  } catch { return []; }
+  if (!list.length) return [];
+  const out = [], entries = [], used = new Set();
+  for (const [i, f] of list.entries()) {
+    onProgress(i / list.length);
+    const r = await fetch(`api/files/${encodeURIComponent(f.id)}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error(`Could not read the game file "${f.name}" from the helper, so the backup was stopped. Please try again.`);
+    let zip = `game-files/${zipSafe(titleOf(f.game))} [${zipSafe(f.game, 40)}]/${CAT_LABEL[f.cat] || f.cat}/${zipSafe(f.name, 120)}`;
+    const base = zip;
+    for (let n = 2; used.has(zip); n++) zip = base.replace(/(\.[^./]+)?$/, (ext) => ` (${n})${ext}`);
+    used.add(zip);
+    out.push({ name: zip, data: new Uint8Array(await r.arrayBuffer()), store: true });      // PDFs and images are compressed already
+    entries.push({ id: f.id, game: f.game, title: titleOf(f.game), cat: f.cat, name: f.name, type: f.type, size: f.size, added_at: f.added_at, zip });
+  }
+  return [{ name: 'game-files.json', data: JSON.stringify({ ...head('game_files'), min_app_version: '1.57.0', files: entries }, null, 1) }, ...out];
+}
+
+export async function buildAll(onProgress = () => {}, { files: withFiles = true } = {}) {
   const files = [{ name: 'statuses.json', data: JSON.stringify(statusesObject(), null, 2) }];
   const lib = await library.exportData(head('library'));                       // the games themselves, so a blank app can be filled from this zip
   if (lib) files.push({ name: 'library.json', data: JSON.stringify(lib) });
@@ -104,6 +135,7 @@ export async function buildAll(onProgress = () => {}) {
     const pack = await images.buildPack(kind, ctx.index.games, head(kind === 'cover' ? 'cover_pack' : 'gallery_pack'));
     files.push({ name: `${kind === 'cover' ? 'covers' : 'gallery'}.pack.json`, data: JSON.stringify(pack) });
   }
+  if (withFiles) files.push(...await gameFilesForZip((p) => onProgress(0.7 + p * 0.2)));    // rulebooks and other game files (1.57.0)
   onProgress(0.9);
   const blob = await makeZip(files);
   return { blob, filename: `hidden-shelf_${vTag()}_${stamp()}.zip` };
@@ -127,7 +159,9 @@ export async function readImport(fileList) {
   for (const f of fileList) {
     try {
       if (/\.zip$/i.test(f.name)) {
-        for (const e of await readZip(await f.arrayBuffer())) if (/\.json$/i.test(e.name)) queue.push({ name: `${f.name}/${e.name}`, read: () => e.text() });
+        const all = await readZip(await f.arrayBuffer());
+        const blobs = new Map(all.filter((e) => e.name.startsWith('game-files/')).map((e) => [e.name, e]));   // game files (1.57.0)
+        for (const e of all) if (/\.json$/i.test(e.name) && !e.name.startsWith('game-files/')) queue.push({ name: `${f.name}/${e.name}`, read: () => e.text(), blobs });
       } else {
         queue.push({ name: f.name, read: () => f.text() });
       }
@@ -141,8 +175,8 @@ export async function readImport(fileList) {
       const c = checkCompat(data);
       if (!c.ok) { problems.push({ name: q.name, message: c.message }); continue; }
       if (data.file_type === 'collection' || data.file_type === 'index') { problems.push({ name: q.name, message: 'Game data comes with the app, so it was skipped. To update it, update the app.' }); continue; }
-      if (!['statuses', 'media', 'cover_pack', 'gallery_pack', 'library'].includes(data.file_type)) { problems.push({ name: q.name, message: `Unknown file type "${data.file_type}".` }); continue; }
-      items.push({ name: q.name, data, note: c.level === 'note' ? c.message : '' });
+      if (!['statuses', 'media', 'cover_pack', 'gallery_pack', 'library', 'game_files'].includes(data.file_type)) { problems.push({ name: q.name, message: `Unknown file type "${data.file_type}".` }); continue; }
+      items.push({ name: q.name, data, note: c.level === 'note' ? c.message : '', blobs: q.blobs });
     } catch (e) {
       problems.push({ name: q.name, message: e.message || 'Could not read this file.' });
     }
@@ -164,6 +198,7 @@ export async function readImport(fileList) {
     } else if (d.file_type === 'library') sum.games = (d.index?.games || []).length;
     else if (d.file_type === 'cover_pack') sum.packCovers = Object.keys(d.images || {}).length;
     else if (d.file_type === 'gallery_pack') sum.packPhotos = Object.keys(d.images || {}).length;
+    else if (d.file_type === 'game_files') sum.gameFiles = (d.files || []).length;
   }
   return { items, problems, sum };
 }
@@ -179,6 +214,7 @@ export function describeImport(sum) {
   if (sum.hidden) bits.push(`${sum.hidden} hidden item${sum.hidden > 1 ? 's' : ''}`);
   if (sum.packCovers) bits.push(`${sum.packCovers} game covers`);
   if (sum.packPhotos) bits.push(`${sum.packPhotos} game photos`);
+  if (sum.gameFiles) bits.push(`${sum.gameFiles} game file${sum.gameFiles > 1 ? 's' : ''} (rulebooks and others)`);
   return bits;
 }
 
@@ -186,9 +222,27 @@ export function describeImport(sum) {
 export async function applyImport(read, mode = 'merge', onProgress = () => {}, { trusted = false } = {}) {
   if (!trusted) assertEditable();                  // trusted: the server sync, which also runs in view-only mode
   const report = read.problems.map((p) => ({ name: p.name, ok: false, message: p.message }));
-  for (const { name, data, note } of read.items) {
+  for (const { name, data, note, blobs } of read.items) {
     try {
       const n = note ? ` ${note}` : '';
+      if (data.file_type === 'game_files') {                        // put the files back with the helper (1.57.0)
+        let added = 0, had = 0;
+        const failed = [];
+        for (const [i, f] of (data.files || []).entries()) {
+          onProgress(i / data.files.length);
+          const e = blobs?.get(f.zip);
+          if (!e) { failed.push(f.name); continue; }
+          try {
+            const r = await uploadFile(new Blob([await e.bytes()], { type: f.type }), { game: f.game, title: f.title || titleOf(f.game), cat: f.cat, name: f.name, id: f.id, added_at: f.added_at || '' });
+            if (r.existed) had++; else added++;
+          } catch (err) {
+            if (/\(404\)|\(405\)|\(501\)/.test(err.message)) throw new Error('Game files can only be restored where the helper runs (start.bat, run.bat or your home server).');
+            failed.push(f.name);
+          }
+        }
+        report.push({ name, ok: !failed.length, message: `${added} game file${added === 1 ? '' : 's'} restored${had ? `, ${had} already there` : ''}.${failed.length ? ` Not restored: ${failed.slice(0, 5).join(', ')}${failed.length > 5 ? '…' : ''}.` : ''}${mode === 'replace' ? ' Game files are only ever added by a restore; files already there are kept.' : ''}${n}` });
+        continue;
+      }
       if (data.file_type === 'statuses') {
         const r = await status.importRecords(data.statuses, mode);
         report.push({ name, ok: true, message: mode === 'replace'

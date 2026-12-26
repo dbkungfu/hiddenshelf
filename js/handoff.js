@@ -51,7 +51,7 @@ export async function openSendToClient() {
   say(msg);
   let sent;
   try {
-    const { blob, filename } = await io.buildAll((p) => { msg.textContent = `Packing your shelf… ${Math.round(p * 100)}%`; });
+    const { blob, filename } = await io.buildAll((p) => { msg.textContent = `Packing your shelf… ${Math.round(p * 100)}%`; }, { files: false });   // game files stay with the helper, which the client uses too
     if (!dlg.open) return;                                       // closed while packing
     msg.textContent = `Handing it to the helper (${fmtBytes(blob.size)})…`;
     const r = await fetch(`api/handoff?name=${encodeURIComponent(filename)}`, { method: 'POST', body: blob, headers: { 'Content-Type': 'application/zip' } });
