@@ -148,7 +148,7 @@ function soloRow(g) {
   return el('div', { class: 'boxrow' }, sprite('solo', 'ic'), el('label', { for: 'dSolo', text: 'Playable solo' }), sel);
 }
 
-/** The solo banner is planted on the cover's corner (1.58.1): it drops in, knocks the cover, and its cloth unrolls and flutters. */
+/** The solo banner is planted on the cover's corner (1.58.1): where it stays (no drop since 1.58.2), it knocks the cover, and its cloth unrolls and flutters. */
 function plantBanner(delay = 0) {
   const b = $('#dCoverArt')?.querySelector('.solo-ribbon'), art = $('#dCoverArt');
   if (!b) return;
@@ -164,7 +164,7 @@ function plantBanner(delay = 0) {
 /** The page's entrance: the star drops first, then the solo banner is planted once the star has landed (1.58.1). */
 function entrance(delay) {
   dropStar(delay);
-  plantBanner(delay + ($('#dRateStar').hidden || REDUCED.matches ? 0 : 1250));
+  plantBanner(delay + ($('#dRateStar').hidden || REDUCED.matches ? 0 : 900));        // just after the star lands (1.58.2)
 }
 
 /** The star falls from above and lands on the cover with a thud; the cover jolts. `delay` waits for the page to settle first. */
