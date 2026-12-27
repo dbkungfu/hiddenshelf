@@ -1671,3 +1671,28 @@ dialog.sheet#pick::backdrop { background: #050408; }
 .gfiles .gf-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
 .gfiles .gf-as { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; }
 .gfiles .gf-add .form-msg { flex-basis: 100%; margin: 0; }
+
+/* Solo war banner on the cover's bottom-right corner (1.57.8; on the title in 1.57.5-1.57.7): a tall pennant hanging from a
+   slim crossbar topped with a gold spearhead, "Official solo" in emerald, "Fan-made solo" in violet. */
+.solo-ribbon { position: absolute; z-index: 5; right: -16px; bottom: -26px; font-size: 15px; line-height: 1; padding-top: 0.75em;
+  transform-origin: 50% 0.4em; animation: banner-sway 7s ease-in-out infinite; pointer-events: auto;
+  filter: drop-shadow(0 0.5em 0.6em rgba(20, 60, 50, 0.4)); }
+.solo-ribbon::before { content: ''; position: absolute; left: -0.45em; right: -0.45em; top: 0.48em; height: 0.44em;          /* crossbar with gold caps */
+  background: radial-gradient(circle at 0.22em 50%, #f0c24f 0.21em, transparent 0.23em), radial-gradient(circle at calc(100% - 0.22em) 50%, #f0c24f 0.21em, transparent 0.23em),
+    linear-gradient(#1f1a14, #1f1a14) center / calc(100% - 0.4em) 0.28em no-repeat; }
+.solo-ribbon::after { content: ''; position: absolute; left: calc(50% - 0.3em); top: 0; width: 0.6em; height: 0.62em;      /* spearhead */
+  background: linear-gradient(160deg, #ffe08a, #d79e2a); clip-path: polygon(50% 0, 100% 62%, 62% 62%, 62% 100%, 38% 100%, 38% 62%, 0 62%); }
+.solo-ribbon .sr-face { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.3em;
+  width: 4.1em; min-height: 6.6em; padding: 1.05em 0.2em 0; margin-top: 0.2em; box-sizing: border-box; text-align: center; color: #fff;
+  text-transform: uppercase; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 38%), linear-gradient(165deg, #22c596, #0e8a6c 60%, #0a6e57);
+  box-shadow: inset 0.32em 0 0 rgba(255, 255, 255, 0.12), inset -0.32em 0 0 rgba(0, 0, 0, 0.1);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); }
+.solo-ribbon .sr-face b { font: 800 1.12em/1 var(--font-ui); letter-spacing: 0.1em; padding-left: 0.1em; }
+.solo-ribbon .sr-face small { font: 700 0.6em/1 var(--font-ui); letter-spacing: 0.05em; opacity: 0.92; padding-left: 0.05em; }
+.solo-ribbon.fan { filter: drop-shadow(0 0.5em 0.6em rgba(50, 30, 110, 0.42)); }
+.solo-ribbon.fan .sr-face { background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 38%), linear-gradient(165deg, #9b7dff, #6a4ce6 60%, #5136c4); }
+.d-cover.gone .solo-ribbon { filter: grayscale(1) brightness(0.92) drop-shadow(0 0.5em 0.6em rgba(0, 0, 0, 0.3)); }
+@keyframes banner-sway { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.8deg); } }
+@media (prefers-reduced-motion: reduce) { .solo-ribbon { animation: none; transform: rotate(0.8deg); } }
+@media (max-width: 760px) { .solo-ribbon { font-size: 12.5px; right: -10px; bottom: -20px; } }

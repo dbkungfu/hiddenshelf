@@ -1179,6 +1179,10 @@ const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'],
  *  (1.53.4): drop the oldest when adding one. The full history is in CHANGELOG.md. */
 const UPDATES_MAX = 5;
 const UPDATES = [
+  ['1.57.8', '27/dec/2026', 'The solo war banner moved to the bottom-right corner of the game’s cover, taller, with a crossbar and spearhead, so it stands out on every game.'],
+  ['1.57.7', '27/dec/2026', 'The solo banner on a game’s page has a brighter, modern look and clearer names: “Official solo” in green, “Fan-made solo” in purple.'],
+  ['1.57.6', '27/dec/2026', 'Games that officially need 2 or more players and are solo only through a fan-made variant, like For Sale, now show the “Fan-made solo” banner.'],
+  ['1.57.5', '27/dec/2026', 'On a game’s page, playable solo games now fly a “Solo” war banner by their title, or a “Fan-made solo” one when you marked a game solo that officially needs more players.'],
   ['1.57.4', '27/dec/2026', 'Set Playable solo yourself on a game’s page while editing, for example for a fan-made solo variant. It can also turn solo off, or follow BoardGameGeek again.'],
   ['1.57.3', '27/dec/2026', 'Games you add are marked Playable solo when BoardGameGeek lists them for 1 player, so they show up in the Playable solo filter.'],
   ['1.57.2', '26/dec/2026', 'Backup and sync now says that Export everything includes your game files, and that RESET leaves them alone.'],

@@ -102,6 +102,18 @@ function boxRow(g) {
   return el('div', { class: 'boxrow' }, sprite('owned', 'ic'), el('label', { for: 'dBox', text: 'Box size' }), sel);
 }
 
+/** The game's title, and a war banner on the cover's bottom-right corner when it is playable solo (1.57.8; on the title
+ *  1.57.5-1.57.7): "Official solo", or "Fan-made solo" (1.57.6) when the game officially needs 2 or more players and has no
+ *  official solo mode: a fan variant in the game data, or your own Yes. */
+function paintTitle(g) {
+  const fan = g.solo === true && Number(g.players?.[0]) > 1 && !/^official/.test(g.soloStatus || '');
+  $('#dTitle').textContent = g.title;
+  const art = $('#dCoverArt');
+  art.querySelector('.solo-ribbon')?.remove();
+  if (g.solo === true) art.append(el('span', { class: `solo-ribbon${fan ? ' fan' : ''}`, title: fan ? 'Fan-made solo: solo through a fan-made variant' : 'Official solo: the game has its own solo mode' },
+    el('span', { class: 'sr-face' }, el('small', { text: fan ? 'Fan-made' : 'Official' }), el('b', { text: 'Solo' }))));
+}
+
 /** Playable solo, your own say (1.57.4): follow BGG / the game data, or set it yourself (a fan-made solo variant). */
 function soloRow(g) {
   const auto = 'soloAuto' in g ? g.soloAuto : g.solo;
@@ -114,6 +126,7 @@ function soloRow(g) {
   sel.addEventListener('change', async () => {
     try {
       await status.setSolo(g.id, sel.value === 'yes' ? true : sel.value === 'no' ? false : '');
+      paintTitle(g);                                                // the ribbon follows at once
       toast(sel.value === 'yes' ? 'Marked playable solo' : sel.value === 'no' ? 'Marked not solo' : 'Playable solo follows BoardGameGeek again', 2500);
     } catch (e) { toast(e.message || 'Could not change this.'); const o = status.soloOf(g.id); sel.value = o === true ? 'yes' : o === false ? 'no' : ''; }
   });
@@ -1028,7 +1041,7 @@ export async function show(g, d) {
   root.style.setProperty('--glow1', c1);
   root.style.setProperty('--glow2', c2);
   $('#detailGlow').style.background = `radial-gradient(70% 55% at 22% 8%, color-mix(in srgb, ${c1} 38%, transparent), transparent 70%), radial-gradient(60% 50% at 88% 0%, color-mix(in srgb, ${c2} 30%, transparent), transparent 70%)`;
-  $('#dTitle').textContent = g.title;
+  paintTitle(g);
   $('#dDesc').textContent = g.desc;
   const meta = $('#dMeta');
   const bits = [
@@ -1036,8 +1049,7 @@ export async function show(g, d) {
     g.players[1] > 0 ? fact('players', playersNum(g.players), { lab: playersNoun(g.players), tip: 'Players' }) : null,
     g.minutes[1] > 0 ? fact('clock', `${fmtRange(g.minutes[0], g.minutes[1])} min`, { tip: 'Play time' }) : null,
     g.weight > 0 ? fact('', '', { tip: `Weight: ${weightWord(g.weight)}`, extra: gauge(g.weight), lab: weightWord(g.weight) }) : null,
-    g.solo ? fact('solo', '', { tip: 'Playable solo', lab: 'Playable solo' }) : null,
-  ].filter(Boolean);
+  ].filter(Boolean);                                            // Playable solo is the ribbon on the title since 1.57.5
   fill(meta, bits.length ? bits : el('span', { class: 'm', text: 'No game details yet' }));
   const cur = status.statusOf(g.id);
   $('#dCover').classList.toggle('gone', cur === 'sold' || cur === 'given_away');
