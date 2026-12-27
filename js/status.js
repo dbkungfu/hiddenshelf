@@ -17,7 +17,7 @@ const listeners = new Set();
 let defaultFn = () => 'owned';   // what a game with no record counts as (the data file can say "wish")
 
 export const setDefault = (fn) => { defaultFn = fn; };
-const KEEP = ['title', 'bgg', 'info', 'added_at', 'deleted', 'cull', 'cull_reason', 'rating', 'plays', 'last_played', 'box', 'solo'];
+const KEEP = ['title', 'bgg', 'info', 'added_at', 'deleted', 'cull', 'cull_reason', 'rating', 'plays', 'last_played', 'box', 'solo', 'solo_kind'];
 const extras = (rec) => Object.fromEntries(KEEP.filter((k) => rec?.[k] !== undefined && rec[k] !== '' && rec[k] !== null).map((k) => [k, rec[k]]));
 
 export async function load() {
@@ -147,12 +147,16 @@ export async function setBox(id, size) {
 // ---- playable solo, your own say (1.57.4) -------------------------------------------
 /** true or false if you set it for this game (e.g. a fan-made solo variant), undefined to follow BGG / the game data. */
 export const soloOf = (id) => (typeof map.get(id)?.solo === 'boolean' ? map.get(id).solo : undefined);
-/** v: true, false, or '' to follow BGG / the game data again. */
+/** Which kind of solo you said (1.57.9): 'official', 'app' (official, needs an app) or 'fan'; '' if you only said yes/no. */
+export const soloKindOf = (id) => (map.get(id)?.solo === true && ['official', 'app', 'fan'].includes(map.get(id)?.solo_kind) ? map.get(id).solo_kind : '');
+/** v: true, false, '' to follow BGG / the game data again, or (1.57.9) 'official', 'app', 'fan' for a yes of that kind. */
 export async function setSolo(id, v) {
   assertEditable();
   const prev = map.get(id);
   const rec = { status: prev?.status || statusOf(id), date: prev?.date || '', note: prev?.note || '', ...extras(prev), updated_at: nowISO() };
-  if (typeof v === 'boolean') rec.solo = v; else delete rec.solo;
+  delete rec.solo_kind;
+  if (['official', 'app', 'fan'].includes(v)) { rec.solo = true; rec.solo_kind = v; }
+  else if (typeof v === 'boolean') rec.solo = v; else delete rec.solo;
   map.set(id, rec);
   await store.put('status', id, rec);
   emit([id]);

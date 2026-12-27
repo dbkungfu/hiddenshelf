@@ -1179,6 +1179,7 @@ const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'],
  *  (1.53.4): drop the oldest when adding one. The full history is in CHANGELOG.md. */
 const UPDATES_MAX = 5;
 const UPDATES = [
+  ['1.57.9', '27/dec/2026', 'Solo banner: “via app” when the official solo needs the publisher’s app (like Clank! Catacombs). The Playable solo picker now lets you choose official, official via app, or fan-made.'],
   ['1.57.8', '27/dec/2026', 'The solo war banner moved to the bottom-right corner of the game’s cover, taller, with a crossbar and spearhead, so it stands out on every game.'],
   ['1.57.7', '27/dec/2026', 'The solo banner on a game’s page has a brighter, modern look and clearer names: “Official solo” in green, “Fan-made solo” in purple.'],
   ['1.57.6', '27/dec/2026', 'Games that officially need 2 or more players and are solo only through a fan-made variant, like For Sale, now show the “Fan-made solo” banner.'],

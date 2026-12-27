@@ -1696,3 +1696,5 @@ dialog.sheet#pick::backdrop { background: #050408; }
 @keyframes banner-sway { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.8deg); } }
 @media (prefers-reduced-motion: reduce) { .solo-ribbon { animation: none; transform: rotate(0.8deg); } }
 @media (max-width: 760px) { .solo-ribbon { font-size: 12.5px; right: -10px; bottom: -20px; } }
+
+.solo-ribbon .sr-face .sr-via { text-transform: none; letter-spacing: 0.02em; font-weight: 600; opacity: 0.85; margin-top: 0.05em; }   /* 1.57.9 */

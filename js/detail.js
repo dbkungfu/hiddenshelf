@@ -105,13 +105,21 @@ function boxRow(g) {
 /** The game's title, and a war banner on the cover's bottom-right corner when it is playable solo (1.57.8; on the title
  *  1.57.5-1.57.7): "Official solo", or "Fan-made solo" (1.57.6) when the game officially needs 2 or more players and has no
  *  official solo mode: a fan variant in the game data, or your own Yes. */
-function paintTitle(g) {
-  const fan = g.solo === true && Number(g.players?.[0]) > 1 && !/^official/.test(g.soloStatus || '');
+function paintTitle(g, full = currentFull) {
   $('#dTitle').textContent = g.title;
   const art = $('#dCoverArt');
   art.querySelector('.solo-ribbon')?.remove();
-  if (g.solo === true) art.append(el('span', { class: `solo-ribbon${fan ? ' fan' : ''}`, title: fan ? 'Fan-made solo: solo through a fan-made variant' : 'Official solo: the game has its own solo mode' },
-    el('span', { class: 'sr-face' }, el('small', { text: fan ? 'Fan-made' : 'Official' }), el('b', { text: 'Solo' }))));
+  if (g.solo !== true) return;
+  // your own say wins (1.57.9); otherwise: fan-made when the box needs 2+ and no solo mode is official, and "via app" when every
+  // official solo mode in the research needs an app (e.g. Clank! Catacombs)
+  const kind = status.soloKindOf(g.id);
+  const auto = Number(g.players?.[0]) > 1 && !/^official/.test(g.soloStatus || '') ? 'fan' : 'official';
+  const offModes = (full?.solo?.modes || []).filter((m) => /^official/.test(m.type || ''));
+  const appAuto = auto === 'official' && Number(g.players?.[0]) > 1 && offModes.length > 0 && offModes.every((m) => m.requires_app || /app/.test(m.type || ''));
+  const k = kind || (appAuto ? 'app' : auto);
+  const fan = k === 'fan';
+  art.append(el('span', { class: `solo-ribbon${fan ? ' fan' : ''}`, title: fan ? 'Fan-made solo: solo through a fan-made variant' : k === 'app' ? 'Official solo through the publisher’s app' : 'Official solo: the game has its own solo mode' },
+    el('span', { class: 'sr-face' }, el('small', { text: fan ? 'Fan-made' : 'Official' }), el('b', { text: 'Solo' }), k === 'app' ? el('small', { class: 'sr-via', text: 'via app' }) : null)));
 }
 
 /** Playable solo, your own say (1.57.4): follow BGG / the game data, or set it yourself (a fan-made solo variant). */
@@ -119,16 +127,19 @@ function soloRow(g) {
   const auto = 'soloAuto' in g ? g.soloAuto : g.solo;
   const sel = el('select', { id: 'dSolo', 'aria-label': 'Playable solo' },
     el('option', { value: '', text: `${g.wishOnly ? 'As on BoardGameGeek' : 'As in the game data'} (${auto === true ? 'yes' : 'no'})` }),
-    el('option', { value: 'yes', text: 'Yes, playable solo' }),
+    el('option', { value: 'official', text: 'Yes, official solo' }),
+    el('option', { value: 'app', text: 'Yes, official solo via app' }),
+    el('option', { value: 'fan', text: 'Yes, fan-made solo' }),
     el('option', { value: 'no', text: 'No, not solo' }));
-  const own = status.soloOf(g.id);
-  sel.value = own === true ? 'yes' : own === false ? 'no' : '';
+  const current = () => { const o = status.soloOf(g.id); return o === false ? 'no' : o === true ? (status.soloKindOf(g.id) || (Number(g.players?.[0]) > 1 ? 'fan' : 'official')) : ''; };
+  sel.value = current();
+  const said = { official: 'Marked official solo', app: 'Marked official solo via app', fan: 'Marked fan-made solo', no: 'Marked not solo', '': 'Playable solo follows the game data again' };
   sel.addEventListener('change', async () => {
     try {
-      await status.setSolo(g.id, sel.value === 'yes' ? true : sel.value === 'no' ? false : '');
-      paintTitle(g);                                                // the ribbon follows at once
-      toast(sel.value === 'yes' ? 'Marked playable solo' : sel.value === 'no' ? 'Marked not solo' : 'Playable solo follows BoardGameGeek again', 2500);
-    } catch (e) { toast(e.message || 'Could not change this.'); const o = status.soloOf(g.id); sel.value = o === true ? 'yes' : o === false ? 'no' : ''; }
+      await status.setSolo(g.id, sel.value === 'no' ? false : sel.value);
+      paintTitle(g);                                                // the banner follows at once
+      toast(said[sel.value], 2500);
+    } catch (e) { toast(e.message || 'Could not change this.'); sel.value = current(); }
   });
   return el('div', { class: 'boxrow' }, sprite('solo', 'ic'), el('label', { for: 'dSolo', text: 'Playable solo' }), sel);
 }
@@ -736,6 +747,7 @@ function buildBody(g, c) {
 
   overview.push(deleteRow(g));
   currentFull = c;
+  paintTitle(g, c);                                               // the full data can tell "via app" (1.57.9)
   mountTabs([
     { id: 'overview', label: 'Overview', nodes: overview },
     { id: 'how', label: 'How to play', nodes: how },
