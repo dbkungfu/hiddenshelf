@@ -122,6 +122,14 @@ const SOUNDS = {
     ticks.forEach((ms) => burst(t + ms / 1000, 0.04, { from: 2200 + Math.random() * 1400, to: 1400, q: 3, peak: 0.15, attack: 0.003 }));
   },
   // the reveal: a deep cinematic boom with a bright crack and a long low tail
+  // the solo banner is planted on the cover (1.58.1): a falling whoosh, a wooden knock, then the cloth flaps open
+  bannerPlant(t, delay = 0) {
+    const at = t + delay / 1000, hit = at + 0.44;
+    burst(at, 0.44, { from: 2600, to: 420, q: 0.8, peak: 0.16, attack: 0.3 });
+    thud(hit, { peak: 0.75, from: 190, to: 55, dur: 0.3 });
+    burst(hit, 0.06, { from: 1800, to: 900, q: 2.5, peak: 0.22, attack: 0.002 });
+    [0.17, 0.29, 0.39].forEach((dt, i) => burst(hit + dt, 0.09, { from: 2400 - i * 300, to: 900, q: 0.9, peak: 0.12 - i * 0.025, attack: 0.01 }));
+  },
   impact(t) {
     thud(t, { peak: 1, from: 92, to: 26, dur: 1.4 });
     burst(t, 1.0, { from: 2800, to: 110, type: 'lowpass', q: 0.6, peak: 0.34, attack: 0.004 });

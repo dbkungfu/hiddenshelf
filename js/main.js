@@ -1179,6 +1179,7 @@ const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'],
  *  (1.53.4): drop the oldest when adding one. The full history is in CHANGELOG.md. */
 const UPDATES_MAX = 5;
 const UPDATES = [
+  ['1.58.1', '27/dec/2026', 'The solo banner now makes an entrance: after the rating star lands it drops onto the cover, knocks it, and its cloth unrolls with a flap.'],
   ['1.58.0', '27/dec/2026', 'Export everything now includes your YouTube channel list, and a restore adds back any channels that are missing.'],
   ['1.57.9', '27/dec/2026', 'Solo banner: “via app” when the official solo needs the publisher’s app (like Clank! Catacombs). The Playable solo picker now lets you choose official, official via app, or fan-made.'],
   ['1.57.8', '27/dec/2026', 'The solo war banner moved to the bottom-right corner of the game’s cover, taller, with a crossbar and spearhead, so it stands out on every game.'],

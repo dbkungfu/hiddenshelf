@@ -108,8 +108,8 @@ function boxRow(g) {
 function paintTitle(g, full = currentFull) {
   $('#dTitle').textContent = g.title;
   const art = $('#dCoverArt');
-  art.querySelector('.solo-ribbon')?.remove();
-  if (g.solo !== true) return;
+  const prev = art.querySelector('.solo-ribbon');
+  if (g.solo !== true) { prev?.remove(); return; }
   // your own say wins (1.57.9); otherwise: fan-made when the box needs 2+ and no solo mode is official, and "via app" when every
   // official solo mode in the research needs an app (e.g. Clank! Catacombs)
   const kind = status.soloKindOf(g.id);
@@ -118,8 +118,11 @@ function paintTitle(g, full = currentFull) {
   const appAuto = auto === 'official' && Number(g.players?.[0]) > 1 && offModes.length > 0 && offModes.every((m) => m.requires_app || /app/.test(m.type || ''));
   const k = kind || (appAuto ? 'app' : auto);
   const fan = k === 'fan';
-  art.append(el('span', { class: `solo-ribbon${fan ? ' fan' : ''}`, title: fan ? 'Fan-made solo: solo through a fan-made variant' : k === 'app' ? 'Official solo through the publisher’s app' : 'Official solo: the game has its own solo mode' },
-    el('span', { class: 'sr-face' }, el('small', { text: fan ? 'Fan-made' : 'Official' }), el('b', { text: 'Solo' }), k === 'app' ? el('small', { class: 'sr-via', text: 'via app' }) : null)));
+  if (prev?.dataset.k === k) return;                               // the same banner: keep it (and its entrance, 1.58.1)
+  const planting = prev?.classList.contains('plant') ? prev.style.getPropertyValue('--plant-delay') : null;
+  prev?.remove();
+  art.append(el('span', { class: `solo-ribbon${fan ? ' fan' : ''}${planting !== null ? ' plant' : ''}`, 'data-k': k, style: planting !== null ? `--plant-delay:${planting}` : '', title: fan ? 'Fan-made solo: solo through a fan-made variant' : k === 'app' ? 'Official solo through the publisher’s app' : 'Official solo: the game has its own solo mode' },
+    el('span', { class: 'sr-face' }, el('small', { text: fan ? 'Fan-made' : 'Official' }), el('b', { text: 'Solo' }), k === 'app' ? el('small', { class: 'sr-via', text: 'via app' }) : null), el('i', { class: 'sr-ring', 'aria-hidden': 'true' })));
 }
 
 /** Playable solo, your own say (1.57.4): follow BGG / the game data, or set it yourself (a fan-made solo variant). */
@@ -138,10 +141,30 @@ function soloRow(g) {
     try {
       await status.setSolo(g.id, sel.value === 'no' ? false : sel.value);
       paintTitle(g);                                                // the banner follows at once
+      plantBanner(0);                                               // and is planted again (1.58.1)
       toast(said[sel.value], 2500);
     } catch (e) { toast(e.message || 'Could not change this.'); sel.value = current(); }
   });
   return el('div', { class: 'boxrow' }, sprite('solo', 'ic'), el('label', { for: 'dSolo', text: 'Playable solo' }), sel);
+}
+
+/** The solo banner is planted on the cover's corner (1.58.1): it drops in, knocks the cover, and its cloth unrolls and flutters. */
+function plantBanner(delay = 0) {
+  const b = $('#dCoverArt')?.querySelector('.solo-ribbon'), art = $('#dCoverArt');
+  if (!b) return;
+  b.classList.remove('plant'); art.classList.remove('bthud');
+  if (REDUCED.matches) return;
+  void b.offsetWidth;
+  b.style.setProperty('--plant-delay', `${delay}ms`); art.style.setProperty('--plant-delay', `${delay}ms`);
+  b.classList.add('plant'); art.classList.add('bthud');
+  sfx('bannerPlant', delay);
+  b.addEventListener('animationend', (ev) => { if (ev.target === b) { b.classList.remove('plant'); art.classList.remove('bthud'); } });
+}
+
+/** The page's entrance: the star drops first, then the solo banner is planted once the star has landed (1.58.1). */
+function entrance(delay) {
+  dropStar(delay);
+  plantBanner(delay + ($('#dRateStar').hidden || REDUCED.matches ? 0 : 1250));
 }
 
 /** The star falls from above and lands on the cover with a thud; the cover jolts. `delay` waits for the page to settle first. */
@@ -1175,10 +1198,10 @@ function pageVanish(done) {
 }
 
 export function openDetail(g, d, focusCard) {
-  if (open) { show(g, d); dropStar(250); return; }
+  if (open) { show(g, d); entrance(250); return; }
   open = true;
   history.pushState({ detail: g.id }, '');
-  const reveal = () => { root.hidden = false; app.inert = true; show(g, d); $('#detailClose').focus({ preventScroll: true }); dropStar(fxOn() ? 1500 : 450); };
+  const reveal = () => { root.hidden = false; app.inert = true; show(g, d); $('#detailClose').focus({ preventScroll: true }); entrance(fxOn() ? 1500 : 450); };
   root.getAnimations().forEach((a) => a.cancel());
   $('#cardFlip').getAnimations().forEach((a) => a.cancel());          // a page that was still crumbling comes back whole
   unsweep($('#cardFlip'), true);

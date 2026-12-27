@@ -94,6 +94,8 @@ There is no login: anyone on your home network can open it. Don't open its port 
 
 ## Update
 
+**27 December 2026 (v1.58.1):** Solo games now fly a war banner on the cover of their game page, **Official solo** or **Fan-made solo** (with "via app" when the official solo needs the publisher's app), and it makes an entrance: after the rating star lands, the banner drops onto the cover, knocks it, and its cloth unrolls with a flap.
+
 **27 December 2026 (v1.57.4):** You can set **Playable solo** yourself on a game's page while editing, for example when you have a fan-made solo variant, or turn it off. Games you add are also marked Playable solo when BoardGameGeek lists them for 1 player.
 
 **26 December 2026 (v1.57.0):** New **My files** section on a game's How to play tab: upload rulebooks, player aids, variants and campaigns (PDF or images), sorted by category. They are kept in the helper's folder so every device sees them, and **Export everything** now includes them.
