@@ -94,6 +94,8 @@ There is no login: anyone on your home network can open it. Don't open its port 
 
 ## Update
 
+**28 December 2026 (v1.59.0 to v1.59.1):** Each game's page now marks your copy with a small, faint rubber stamp on the corner of its title: **Genuine**, **Bootleg** or **Print & play**. Games are Genuine unless you change it with the **Copy** picker while editing the game. A new **Copy** choice in **More filters** shows only the games of one kind, in every view.
+
 **27 December 2026 (v1.58.1 to v1.58.2):** Solo games now fly a war banner on the cover of their game page, **Official solo** or **Fan-made solo** (with "via app" when the official solo needs the publisher's app), and it makes an entrance: just after the rating star lands, the banner knocks into place on the cover's corner and its cloth unrolls with a flap.
 
 **27 December 2026 (v1.57.4):** You can set **Playable solo** yourself on a game's page while editing, for example when you have a fan-made solo variant, or turn it off. Games you add are also marked Playable solo when BoardGameGeek lists them for 1 player.

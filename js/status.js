@@ -17,7 +17,7 @@ const listeners = new Set();
 let defaultFn = () => 'owned';   // what a game with no record counts as (the data file can say "wish")
 
 export const setDefault = (fn) => { defaultFn = fn; };
-const KEEP = ['title', 'bgg', 'info', 'added_at', 'deleted', 'cull', 'cull_reason', 'rating', 'plays', 'last_played', 'box', 'solo', 'solo_kind'];
+const KEEP = ['title', 'bgg', 'info', 'added_at', 'deleted', 'cull', 'cull_reason', 'rating', 'plays', 'last_played', 'box', 'solo', 'solo_kind', 'copy'];
 const extras = (rec) => Object.fromEntries(KEEP.filter((k) => rec?.[k] !== undefined && rec[k] !== '' && rec[k] !== null).map((k) => [k, rec[k]]));
 
 export async function load() {
@@ -157,6 +157,21 @@ export async function setSolo(id, v) {
   delete rec.solo_kind;
   if (['official', 'app', 'fan'].includes(v)) { rec.solo = true; rec.solo_kind = v; }
   else if (typeof v === 'boolean') rec.solo = v; else delete rec.solo;
+  map.set(id, rec);
+  await store.put('status', id, rec);
+  emit([id]);
+  return rec;
+}
+
+// ---- genuine, bootleg or print-and-play (1.59.0) ----------------------------------------
+export const COPY_KINDS = ['genuine', 'bootleg', 'pnp'];
+export const copyOf = (id) => (COPY_KINDS.includes(map.get(id)?.copy) ? map.get(id).copy : 'genuine');
+export async function setCopy(id, kind) {
+  assertEditable();
+  if (!COPY_KINDS.includes(kind)) throw new Error('Unknown kind of copy.');
+  const prev = map.get(id);
+  const rec = { status: prev?.status || statusOf(id), date: prev?.date || '', note: prev?.note || '', ...extras(prev), updated_at: nowISO() };
+  if (kind === 'genuine') delete rec.copy; else rec.copy = kind;        // genuine is the default, so it is not stored
   map.set(id, rec);
   await store.put('status', id, rec);
   emit([id]);

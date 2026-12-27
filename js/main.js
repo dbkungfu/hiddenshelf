@@ -38,11 +38,14 @@ const UI_KEY = 'shelf.ui.v1';
 const ui = (() => { try { return JSON.parse(localStorage.getItem(UI_KEY)) || {}; } catch { return {}; } })();
 const saveUi = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ tab: S.tab, sort: S.sort, chips: [...S.chips], last: S.lastId, view: S.view })); } catch { /* ignore */ } };
 
+/** The More filters / Tonight bar choices, all off. `copy` (1.59.1): genuine, bootleg, pnp, or 'notgenuine' for either of the last two. */
+const ADV0 = { players: '', minutes: '', band: '', rating: '', type: '', mechanism: '', franchise: '', copy: '' };
+
 const S = {
   header: null, games: [], byId: new Map(), channels: [],
   view: ['wall', 'spines'].includes(ui.view) ? ui.view : 'carousel', sel: new Set(), wallOpen: -1,
   tab: ui.tab || 'owned', sort: ui.sort || 'az', chips: new Set(ui.chips || []),
-  adv: { players: '', minutes: '', band: '', rating: '', type: '', mechanism: '', franchise: '' },
+  adv: { ...ADV0 },
   q: '', lastId: ui.last || null, shuffleSeed: Math.random(),
   list: [], dirty: false, packFailed: false, importing: false, lastPick: null,
 };
@@ -158,9 +161,10 @@ function matches(g) {
   if (a.type && !g.types.includes(a.type)) return false;
   if (a.mechanism && !g.mechanisms.includes(a.mechanism)) return false;
   if (a.franchise && g.franchise !== a.franchise) return false;
+  if (a.copy) { const c = status.copyOf(g.id); if (a.copy === 'notgenuine' ? c === 'genuine' : c !== a.copy) return false; }
   return true;
 }
-const advCount = () => ['type', 'mechanism', 'franchise'].filter((k) => S.adv[k]).length;   // players, time and weight show on the Tonight bar      // the sort order has its own button now
+const advCount = () => ['type', 'mechanism', 'franchise', 'copy'].filter((k) => S.adv[k]).length;   // players, time and weight show on the Tonight bar      // the sort order has its own button now
 const byName = () => S.sort === 'az' || S.sort === 'za';
 
 // ---------------------------------------------------------------------------
@@ -736,7 +740,7 @@ async function saveNewGame({ title, bgg = '', note = '', info = null }, as) {
 function finishAdd(id, text, as) {
   $('#wishAdd').close();
   S.tab = as === 'owned' ? 'owned' : 'wish'; S.chips.clear(); S.q = ''; searchInput.value = '';
-  S.adv = { players: '', minutes: '', band: '', rating: '', type: '', mechanism: '', franchise: '' };
+  S.adv = { ...ADV0 };
   applyFilter(id);
   toast(text, 5000);
 }
@@ -784,7 +788,7 @@ function addFromCollection(coll) {
     ratingOf: (id) => status.ratingOf(id), playsOf: (id) => status.playsOf(id),
     addGames: (items) => status.addGames(items),
     fillBlanks: (entries) => status.fillBlanks(entries),
-    afterAdd: (ids, text) => { S.tab = 'all'; S.chips.clear(); S.q = ''; searchInput.value = ''; S.adv = { players: '', minutes: '', band: '', rating: '', type: '', mechanism: '', franchise: '' }; applyFilter(null); toast(text, 6000); },
+    afterAdd: (ids, text) => { S.tab = 'all'; S.chips.clear(); S.q = ''; searchInput.value = ''; S.adv = { ...ADV0 }; applyFilter(null); toast(text, 6000); },
     enrich: async (ids, progress, stopped) => {
       let done = 0;
       for (const [i, id] of ids.entries()) {
@@ -912,7 +916,7 @@ $('#welcomeSample').addEventListener('click', async () => {
   }
 });
 $('#emptyReset').addEventListener('click', () => {
-  S.chips.clear(); S.adv = { players: '', minutes: '', band: '', rating: '', type: '', mechanism: '', franchise: '' }; S.q = ''; $('#searchInput').value = '';
+  S.chips.clear(); S.adv = { ...ADV0 }; S.q = ''; $('#searchInput').value = '';
   applyFilter(null);
 });
 
@@ -954,18 +958,19 @@ function openFilters() {
       select('Type', 'type', types.map((t) => [t, t]), a.type),
       select('Mechanism', 'mechanism', mechs, a.mechanism)),
     el('div', { class: 'grid2 keep' },
-      select('Series', 'franchise', fr, a.franchise)),
+      select('Series', 'franchise', fr, a.franchise),
+      select('Copy', 'copy', [['genuine', 'Genuine'], ['bootleg', 'Bootleg'], ['pnp', 'Print & play'], ['notgenuine', 'Bootleg or print & play']], a.copy)),
     el('div', { class: 'field' }, el('label', { for: 'f_sort', text: 'Order' }), sortSel),
     el('div', { class: 'btns' },
       el('button', { class: 'btn accent', type: 'button', onclick: () => {
-        S.adv = { players: $('#f_players').value, minutes: $('#f_minutes').value, band: $('#f_band').value, rating: $('#f_rating').value, type: $('#f_type').value, mechanism: $('#f_mechanism').value, franchise: $('#f_franchise').value };
+        S.adv = { players: $('#f_players').value, minutes: $('#f_minutes').value, band: $('#f_band').value, rating: $('#f_rating').value, type: $('#f_type').value, mechanism: $('#f_mechanism').value, franchise: $('#f_franchise').value, copy: $('#f_copy').value };
         S.sort = $('#f_sort').value;
         if (S.sort === 'shuffle') S.shuffleSeed = Math.random();
         $('#filters').close();
         applyFilter();
       }, text: 'Show games' }),
       el('button', { class: 'btn ghost', type: 'button', onclick: () => {
-        S.adv = { players: '', minutes: '', band: '', rating: '', type: '', mechanism: '', franchise: '' }; S.sort = 'az'; $('#filters').close(); applyFilter();
+        S.adv = { ...ADV0 }; S.sort = 'az'; $('#filters').close(); applyFilter();
       }, text: 'Reset' })));
   $('#filters').showModal();
 }
@@ -1013,7 +1018,7 @@ function openFromWall(i, art) {
 function goToGame(id) {
   if (!S.list.some((g) => g.id === id)) {
     S.tab = 'all'; S.chips.clear(); S.q = ''; searchInput.value = '';
-    S.adv = { players: '', minutes: '', band: '', rating: '', type: '', mechanism: '', franchise: '' };
+    S.adv = { ...ADV0 };
     applyFilter(id);
   }
   const i = S.list.findIndex((g) => g.id === id);
@@ -1180,6 +1185,8 @@ const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'],
  *  (1.53.4): drop the oldest when adding one. The full history is in CHANGELOG.md. */
 const UPDATES_MAX = 5;
 const UPDATES = [
+  ['1.59.1', '28/dec/2026', 'New Copy filter in More filters: show only your Genuine, Bootleg or Print & play games, or bootlegs and print & play together, in every view.'],
+  ['1.59.0', '28/dec/2026', 'A small, faint rubber stamp over the first word of each game’s title shows whether your copy is Genuine, a Bootleg or Print & play. It is Genuine unless you change it while editing the game.'],
   ['1.58.4', '27/dec/2026', 'YouTube videos show their length on the thumbnail, like “12 min” or “1 hr 30 min”.'],
   ['1.58.3', '27/dec/2026', 'A game can now get up to 30 YouTube videos found for it (was 15), plus one from any channel it has nothing from yet.'],
   ['1.58.2', '27/dec/2026', 'The solo banner no longer drops in: it appears in its place on the cover, knocks it, and its cloth unrolls with a flap.'],

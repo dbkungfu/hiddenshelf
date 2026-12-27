@@ -12,6 +12,7 @@ import { sfx } from './sfx.js';
 import * as library from './library.js';
 import { confetti, lightSweep, unsweep } from './fx.js';
 import { filesSection } from './gamefiles.js';
+import { copyStamp, COPY_KINDS } from './copystamp.js';
 
 let collectionP = null;
 export function loadCollection() {
@@ -112,6 +113,7 @@ function boxRow(g) {
  *  official solo mode: a fan variant in the game data, or your own Yes. */
 function paintTitle(g, full = currentFull) {
   $('#dTitle').textContent = g.title;
+  paintCopyStamp(g);                                              // the copy stamp, pressed over the title's first word (1.59.0)
   const art = $('#dCoverArt');
   const prev = art.querySelector('.solo-ribbon');
   if (g.solo !== true) { prev?.remove(); return; }
@@ -128,6 +130,31 @@ function paintTitle(g, full = currentFull) {
   prev?.remove();
   art.append(el('span', { class: `solo-ribbon${fan ? ' fan' : ''}${planting !== null ? ' plant' : ''}`, 'data-k': k, style: planting !== null ? `--plant-delay:${planting}` : '', title: fan ? 'Fan-made solo: solo through a fan-made variant' : k === 'app' ? 'Official solo through the publisher’s app' : 'Official solo: the game has its own solo mode' },
     el('span', { class: 'sr-face' }, el('small', { text: fan ? 'Fan-made' : 'Official' }), el('b', { text: 'Solo' }), k === 'app' ? el('small', { class: 'sr-via', text: 'via app' }) : null), el('i', { class: 'sr-ring', 'aria-hidden': 'true' })));
+}
+
+/** Genuine, bootleg or print-and-play (1.59.0): a small, faint rubber stamp pressed over the title's first word (fainter
+ *  still for genuine, the default). `press` plays the stamping. */
+function paintCopyStamp(g, press = false) {
+  const t = $('#dTitle');
+  const title = g.title || '';
+  const sp = title.search(/\s/);
+  const first = sp < 0 ? title : title.slice(0, sp);
+  const s = copyStamp(status.copyOf(g.id));
+  if (status.copyOf(g.id) === 'genuine') s.classList.add('faint');
+  t.replaceChildren(el('span', { class: 'cs-anchor' }, first, s), sp < 0 ? '' : title.slice(sp));
+  if (press && !REDUCED.matches) { s.classList.add('press'); s.addEventListener('animationend', () => s.classList.remove('press'), { once: true }); }
+}
+
+/** The picker for it, under Playable solo while editing. */
+function copyRow(g) {
+  const sel = el('select', { id: 'dCopy', 'aria-label': 'Genuine, bootleg or print and play' },
+    status.COPY_KINDS.map((k) => el('option', { value: k, text: k === 'genuine' ? 'Genuine (publisher copy)' : COPY_KINDS[k].label })));
+  sel.value = status.copyOf(g.id);
+  sel.addEventListener('change', async () => {
+    try { await status.setCopy(g.id, sel.value); paintCopyStamp(g, true); toast(`Marked ${COPY_KINDS[sel.value].label.toLowerCase()}`, 2500); }
+    catch (e) { toast(e.message || 'Could not change this.'); sel.value = status.copyOf(g.id); }
+  });
+  return el('div', { class: 'boxrow' }, sprite('owned', 'ic'), el('label', { for: 'dCopy', text: 'Copy' }), sel);
 }
 
 /** Playable solo, your own say (1.57.4): follow BGG / the game data, or set it yourself (a fan-made solo variant). */
@@ -342,6 +369,7 @@ function statusBlock(g) {
   }
   host_.append(boxRow(g));       // games added in the app too (until 1.40.2 they had no picker)
   host_.append(soloRow(g));      // your own say on Playable solo (1.57.4)
+  host_.append(copyRow(g));      // genuine, bootleg or print-and-play (1.59.0)
 }
 
 // ---- small icons -------------------------------------------------------------
@@ -1103,6 +1131,7 @@ export async function show(g, d) {
   root.style.setProperty('--glow2', c2);
   $('#detailGlow').style.background = `radial-gradient(70% 55% at 22% 8%, color-mix(in srgb, ${c1} 38%, transparent), transparent 70%), radial-gradient(60% 50% at 88% 0%, color-mix(in srgb, ${c2} 30%, transparent), transparent 70%)`;
   paintTitle(g);
+  paintCopyStamp(g);                                            // genuine / bootleg / print-and-play stamp (1.59.0)
   $('#dDesc').textContent = g.desc;
   const meta = $('#dMeta');
   const bits = [
