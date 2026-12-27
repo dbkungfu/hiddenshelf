@@ -1179,6 +1179,7 @@ const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'],
  *  (1.53.4): drop the oldest when adding one. The full history is in CHANGELOG.md. */
 const UPDATES_MAX = 5;
 const UPDATES = [
+  ['1.58.0', '27/dec/2026', 'Export everything now includes your YouTube channel list, and a restore adds back any channels that are missing.'],
   ['1.57.9', '27/dec/2026', 'Solo banner: “via app” when the official solo needs the publisher’s app (like Clank! Catacombs). The Playable solo picker now lets you choose official, official via app, or fan-made.'],
   ['1.57.8', '27/dec/2026', 'The solo war banner moved to the bottom-right corner of the game’s cover, taller, with a crossbar and spearhead, so it stands out on every game.'],
   ['1.57.7', '27/dec/2026', 'The solo banner on a game’s page has a brighter, modern look and clearer names: “Official solo” in green, “Fan-made solo” in purple.'],
@@ -1288,7 +1289,7 @@ async function renderSettings(animate = false) {
     syncSec,
     el('section', { class: 'sec' },
       el('h3', { text: 'Backup and sync' }),
-      el('p', { text: `Your status changes, photos and videos live in this browser (${status.size()} status changes, ${mediaSum.photos} photos, ${mediaSum.videos} videos so far). Export everything into one zip file to keep a backup or to move it to your other device.${lookupOn ? ' The zip also includes the game files (rulebooks, player aids, variants and campaigns) kept by the helper, so it can be large. Those files are not copied between devices: every device opens them from the helper.' : ''} ${simple ? 'To bring a backup back, allow editing first (the lock at the top).' : 'To bring it back, choose that zip with Restore; you will be asked whether to merge or replace.'}` }),
+      el('p', { text: `Your status changes, photos and videos live in this browser (${status.size()} status changes, ${mediaSum.photos} photos, ${mediaSum.videos} videos so far). Export everything into one zip file to keep a backup or to move it to your other device.${lookupOn ? ' The zip also includes the game files (rulebooks, player aids, variants and campaigns) and the YouTube channel list kept by the helper, so it can be large. Those files are not copied between devices: every device opens them from the helper.' : ''} ${simple ? 'To bring a backup back, allow editing first (the lock at the top).' : 'To bring it back, choose that zip with Restore; you will be asked whether to merge or replace.'}` }),
       el('div', { class: 'btns' }, zipBtn, importBtn, sendBtn, getBtn),
       sendBtn ? el('p', { style: 'margin-top:10px', text: 'Send to client puts this shelf on another device on the same Wi-Fi (a phone, a tablet, another computer): a QR code opens it there. On a PC the server is the helper started with start-lan.bat.' }) : null,
       getBtn ? el('p', { style: 'margin-top:10px', text: 'Get my shelf from the server fetches what another device sent with Send to client, and asks whether to merge or replace.' }) : null,

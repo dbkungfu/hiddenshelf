@@ -123,6 +123,17 @@ async function gameFilesForZip(onProgress) {
   return [{ name: 'game-files.json', data: JSON.stringify({ ...head('game_files'), min_app_version: '1.57.0', files: entries }, null, 1) }, ...out];
 }
 
+/** The YouTube channel list kept by the helper (1.58.0), or null where there is no helper. */
+async function channelsForZip() {
+  try {
+    const r = await fetch('api/channels', { cache: 'no-store' });
+    if (!r.ok || !(r.headers.get('Content-Type') || '').includes('json')) return null;
+    const { channels } = await r.json();
+    if (!channels?.length) return null;
+    return { name: 'youtube-channels.json', data: JSON.stringify({ ...head('youtube_channels'), min_app_version: '1.58.0', channels }, null, 1) };
+  } catch { return null; }
+}
+
 export async function buildAll(onProgress = () => {}, { files: withFiles = true } = {}) {
   const files = [{ name: 'statuses.json', data: JSON.stringify(statusesObject(), null, 2) }];
   const lib = await library.exportData(head('library'));                       // the games themselves, so a blank app can be filled from this zip
@@ -136,6 +147,7 @@ export async function buildAll(onProgress = () => {}, { files: withFiles = true 
     files.push({ name: `${kind === 'cover' ? 'covers' : 'gallery'}.pack.json`, data: JSON.stringify(pack) });
   }
   if (withFiles) files.push(...await gameFilesForZip((p) => onProgress(0.7 + p * 0.2)));    // rulebooks and other game files (1.57.0)
+  if (withFiles) { const ch = await channelsForZip(); if (ch) files.push(ch); }               // the YouTube channel list (1.58.0)
   onProgress(0.9);
   const blob = await makeZip(files);
   return { blob, filename: `hidden-shelf_${vTag()}_${stamp()}.zip` };
@@ -175,7 +187,7 @@ export async function readImport(fileList) {
       const c = checkCompat(data);
       if (!c.ok) { problems.push({ name: q.name, message: c.message }); continue; }
       if (data.file_type === 'collection' || data.file_type === 'index') { problems.push({ name: q.name, message: 'Game data comes with the app, so it was skipped. To update it, update the app.' }); continue; }
-      if (!['statuses', 'media', 'cover_pack', 'gallery_pack', 'library', 'game_files'].includes(data.file_type)) { problems.push({ name: q.name, message: `Unknown file type "${data.file_type}".` }); continue; }
+      if (!['statuses', 'media', 'cover_pack', 'gallery_pack', 'library', 'game_files', 'youtube_channels'].includes(data.file_type)) { problems.push({ name: q.name, message: `Unknown file type "${data.file_type}".` }); continue; }
       items.push({ name: q.name, data, note: c.level === 'note' ? c.message : '', blobs: q.blobs });
     } catch (e) {
       problems.push({ name: q.name, message: e.message || 'Could not read this file.' });
@@ -199,6 +211,7 @@ export async function readImport(fileList) {
     else if (d.file_type === 'cover_pack') sum.packCovers = Object.keys(d.images || {}).length;
     else if (d.file_type === 'gallery_pack') sum.packPhotos = Object.keys(d.images || {}).length;
     else if (d.file_type === 'game_files') sum.gameFiles = (d.files || []).length;
+    else if (d.file_type === 'youtube_channels') sum.channels = (d.channels || []).length;
   }
   return { items, problems, sum };
 }
@@ -214,6 +227,7 @@ export function describeImport(sum) {
   if (sum.hidden) bits.push(`${sum.hidden} hidden item${sum.hidden > 1 ? 's' : ''}`);
   if (sum.packCovers) bits.push(`${sum.packCovers} game covers`);
   if (sum.packPhotos) bits.push(`${sum.packPhotos} game photos`);
+  if (sum.channels) bits.push(`${sum.channels} YouTube channel${sum.channels > 1 ? 's' : ''}`);
   if (sum.gameFiles) bits.push(`${sum.gameFiles} game file${sum.gameFiles > 1 ? 's' : ''} (rulebooks and others)`);
   return bits;
 }
@@ -225,6 +239,13 @@ export async function applyImport(read, mode = 'merge', onProgress = () => {}, {
   for (const { name, data, note, blobs } of read.items) {
     try {
       const n = note ? ` ${note}` : '';
+      if (data.file_type === 'youtube_channels') {                  // the YouTube channel list back to the helper (1.58.0)
+        const r = await fetch('api/channels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restore: data.channels || [] }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(r.status === 404 || r.status === 405 || r.status === 501 ? 'The YouTube channel list can only be restored where the helper runs (start.bat, run.bat or your home server).' : (j.error || `Could not restore the YouTube channels (${r.status}).`));
+        report.push({ name, ok: true, message: `${j.added} YouTube channel${j.added === 1 ? '' : 's'} added back${j.added < (data.channels || []).length ? `, ${(data.channels || []).length - j.added} already on the list` : ''}. Channels on the list but not in the backup are kept.${n}` });
+        continue;
+      }
       if (data.file_type === 'game_files') {                        // put the files back with the helper (1.57.0)
         let added = 0, had = 0;
         const failed = [];

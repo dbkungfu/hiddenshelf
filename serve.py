@@ -277,6 +277,18 @@ def change_channels(req):
     with _channels_lock:
         rows = [dict(r) for r in channel_rows()]
         have = {r["handle"].lower() for r in rows}
+        if isinstance(req.get("restore"), list):            # from a backup (1.58.0): add the ones missing, keep the rest
+            added = 0
+            for r in req["restore"][:500]:
+                h = _handle_of(str((r or {}).get("handle", ""))) if isinstance(r, dict) else ""
+                if h and h.lower() not in have:
+                    rows.append({"handle": h, "name": str(r.get("name") or h)[:80]})
+                    have.add(h.lower())
+                    added += 1
+            if added:
+                save_channel_rows(rows)
+                _channels["key"] = None
+            return 200, {"channels": channel_rows(), "added": added}
         if req.get("remove"):
             h = str(req["remove"]).lower()
             if h not in have:
