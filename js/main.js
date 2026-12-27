@@ -758,7 +758,8 @@ async function fetchExtras(id, d) {
     d.photo?.url ? asFile(d.photo.url, 'bgg-photo.jpg').then((f) => media.addPhotos(id, [f])).then((r) => { if (r.added.length) got.push('a photo'); }) : null,
     apiGet(`videos?q=${encodeURIComponent(d.name)}`).then((r) => r.json()).then(async (v) => {
       let n = 0;
-      for (const x of media.pickNewVideos(id, [], [...(v.howto || []), ...(v.review || [])])) {   // up to 15, plus new channels
+      await media.noteVideoSecs(id, Object.fromEntries([...(v.howto || []), ...(v.review || [])].filter((x) => x.secs).map((x) => [x.id, x.secs])));   // lengths (1.58.4)
+      for (const x of media.pickNewVideos(id, [], [...(v.howto || []), ...(v.review || [])])) {   // up to VIDEO_LIMIT (30), plus new channels
         try { await media.addVideo(id, `https://www.youtube.com/watch?v=${x.id}`, { title: x.title, channel: x.channel, published: x.published_at }); n++; } catch { /* already there */ }
       }
       if (n) got.push(`${n} video${n > 1 ? 's' : ''}`);
@@ -1179,6 +1180,8 @@ const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'],
  *  (1.53.4): drop the oldest when adding one. The full history is in CHANGELOG.md. */
 const UPDATES_MAX = 5;
 const UPDATES = [
+  ['1.58.4', '27/dec/2026', 'YouTube videos show their length on the thumbnail, like “12 min” or “1 hr 30 min”.'],
+  ['1.58.3', '27/dec/2026', 'A game can now get up to 30 YouTube videos found for it (was 15), plus one from any channel it has nothing from yet.'],
   ['1.58.2', '27/dec/2026', 'The solo banner no longer drops in: it appears in its place on the cover, knocks it, and its cloth unrolls with a flap.'],
   ['1.58.1', '27/dec/2026', 'The solo banner now makes an entrance: after the rating star lands it drops onto the cover, knocks it, and its cloth unrolls with a flap.'],
   ['1.58.0', '27/dec/2026', 'Export everything now includes your YouTube channel list, and a restore adds back any channels that are missing.'],

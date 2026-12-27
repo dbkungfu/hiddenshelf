@@ -30,6 +30,16 @@ def _get(url, headers=None, binary=False, ttl=600):
     return out
 
 
+def video_info(vid):
+    """{'secs', 'published'} of one YouTube video from its watch page (1.58.4), or {} if it cannot be read."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{11}", vid or ""):
+        return {}
+    h = _get("https://www.youtube.com/watch?v=" + vid, {"Accept-Language": "en-US,en;q=0.9", "Cookie": "CONSENT=YES+1"}, ttl=86400)
+    m = re.search(r'"lengthSeconds":"(\d+)"', h)
+    d = re.search(r'"publishDate":"([0-9]{4}-[0-9]{2}-[0-9]{2})', h)
+    return {k: v for k, v in (("secs", int(m.group(1)) if m else 0), ("published", d.group(1) if d else "")) if v}
+
+
 def channel_info(handle):
     """{'handle', 'name'} for a YouTube channel @handle, or None if YouTube has no such channel (1.56.0)."""
     url = "https://www.youtube.com/" + urllib.parse.quote(handle)
@@ -126,6 +136,7 @@ def _yt_search(q):
                     "handle": next((r.get("navigationEndpoint", {}).get("browseEndpoint", {}).get("canonicalBaseUrl", "").lstrip("/").lower()
                                     for r in v.get("ownerText", {}).get("runs", []) if r.get("navigationEndpoint")), ""),
                     "length": v.get("lengthText", {}).get("simpleText", ""),
+                    "secs": _secs(v.get("lengthText", {}).get("simpleText", "")),        # duration in seconds (1.58.4)
                     # YouTube says "3 months ago" (or "Streamed 2 years ago"); kept as an estimated date (1.49.0)
                     "published_at": _published_iso(v.get("publishedTimeText", {}).get("simpleText", "")),
                 })
@@ -238,7 +249,7 @@ def find_videos(name, preferred=()):
         ranked.sort(key=lambda x: -x[0])
         # Every matching video from the preferred channels, best first; a channel can give several (1.48.2).
         # Only preferred channels (1.46.8, the owner's choice). How many are added is decided by the app, which knows
-        # what the game already has: up to 15 per game, plus any from a channel the game has nothing from yet.
+        # what the game already has: up to 30 per game (VIDEO_LIMIT in media.js), plus any from a channel the game has nothing from yet.
         res[kind] = [dict(v, kind=kind) for _, v in ranked if is_pref(v)]
     return res
 

@@ -50,14 +50,19 @@ const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } 
 function link(href, ...kids) { return el('a', { class: 'item', href, target: '_blank', rel: 'noopener noreferrer' }, kids); }
 function section(title, ...kids) { return el('section', { class: 'd-section' }, el('h3', { text: title }), kids); }
 
+/** 754 s -> "12 min", 5400 s -> "1 hr 30 min" (1.58.4). */
+const fmtLen = (s) => { const m = Math.round(s / 60); return s < 60 ? `${s} s` : m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`; };
+
 function videoCard(v) {
   const id = ytId(v.url);
+  const secs = id ? media.videoSecs(id) : 0;
   const meta = [el('span', { class: 'vt', text: v.title }), el('span', { class: 'vc' }, v.preferred_channel ? el('span', { class: 'star', 'aria-hidden': 'true', text: '★ ' }) : null, [v.channel, v.type].filter(Boolean).join(', '),
     v.published ? el('span', { class: 'vage', title: `About ${since(v.published)} (YouTube rounds this)`, text: ` · ${since(v.published)}` }) : null)];
   if (!id) return el('a', { class: 'video', href: v.url, target: '_blank', rel: 'noopener noreferrer' }, el('div', { class: 'thumb-v' }), meta);
   const b = el('button', { class: 'video', type: 'button', 'aria-label': `Play ${v.title}` },
     el('div', { class: 'thumb-v' },
       el('img', { src: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }),
+      secs ? el('span', { class: 'vlen', text: fmtLen(secs), title: `Length: ${fmtLen(secs)}` }) : null,
       el('div', { class: 'play' }, el('i', {}, (() => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.innerHTML = '<path d="M7 4.5v15l13-7.5z"/>'; return s; })()))),
     meta);
   b.addEventListener('click', () => {
@@ -477,6 +482,7 @@ function renderVideos(g) {
     } catch (err) { msg.textContent = err.message; } finally { btn.disabled = false; }
   });
   items.sort((x, y) => byNewest(x.v, y.v));                       // newest first (1.49.1)
+  fillVideoLengths(g, items.map((it) => it.v));                   // lengths for the thumbnails (1.58.4)
   setTabCount('videos', items.length);
   // "Find videos again" (1.46.5): ask the helper for this game's best how-to and review videos now, and add the ones
   // not listed yet. Nothing is removed; videos you removed before may come back (1.48.4).
@@ -485,12 +491,13 @@ function renderVideos(g) {
     again.disabled = true; again.textContent = 'Searching YouTube…'; msg.textContent = '';
     try {
       const r = await deps.findVideos(g.title);
-      // what the game shows now (built in, not hidden; and yours), then up to 15 in all, plus channels it has nothing from yet
+      // what the game shows now (built in, not hidden; and yours), then up to VIDEO_LIMIT (30) in all, plus channels it has nothing from yet
       const existing = [...(currentFull.videos || []).filter((v) => !media.isHidden(g.id, `v:${ytId(v.url) || v.url}`)).map((v) => ({ id: ytId(v.url), channel: v.channel })),
         ...media.videos(g.id).map((v) => ({ id: v.id, channel: v.channel }))];
       let n = 0;
       const found = [...(r.howto || []), ...(r.review || [])];
       for (const x of found) if (x.published_at) await media.notePublished(g.id, x.id, x.published_at);   // dates for videos already here
+      await media.noteVideoSecs(g.id, Object.fromEntries(found.filter((x) => x.secs).map((x) => [x.id, x.secs])));   // and lengths (1.58.4)
       for (const x of media.pickNewVideos(g.id, existing, found)) {
         try { await media.addVideo(g.id, `https://www.youtube.com/watch?v=${x.id}`, { title: x.title, channel: x.channel, published: x.published_at }); n++; } catch { /* already there */ }
       }
@@ -888,10 +895,29 @@ function howToVideos(g) {
   return out.sort(byNewest);
 }
 /** The how-to videos on the How to play tab: all of them, no limit; kept in step when videos are added or removed. */
+/** Ask the helper once for the lengths of this game's videos that have none yet (1.58.4); the lists re-draw when they arrive. */
+const lenAsked = new Set();
+async function fillVideoLengths(g, vids) {
+  if (!deps?.lookupOn?.()) return;
+  const ids = [...new Set(vids.map((v) => ytId(v.url)).filter((id) => id && !media.videoSecs(id) && !lenAsked.has(id)))];
+  if (!ids.length) return;
+  ids.forEach((id) => lenAsked.add(id));
+  for (let i = 0; i < ids.length; i += 24) {
+    try {
+      const r = await fetch(`api/ytinfo?ids=${ids.slice(i, i + 24).join(',')}`, { cache: 'no-store' });
+      if (!r.ok) return;
+      const { videos } = await r.json();
+      if (current?.id !== g.id) return;
+      await media.noteVideoSecs(g.id, Object.fromEntries(Object.entries(videos || {}).map(([id, x]) => [id, x.secs || 0])));
+    } catch { return; }
+  }
+}
+
 function renderHowVideos(g) {
   const box = $('#howVideos');
   if (!box || !current || current.id !== g.id) return;
   const vids = howToVideos(g);
+  fillVideoLengths(g, vids);
   fill(box, vids.length
     ? [el('p', { style: 'margin:18px 0 8px', text: `How-to videos (${vids.length})` }), el('div', { class: 'videos' }, vids.map((v) => el('div', { class: 'vitem' }, videoCard(v), howToToggle(g, v))))]
     : el('p', { class: 'quiet', style: 'margin-top:14px', text: 'No how-to videos yet. On the Videos tab, use Find videos again, paste a YouTube link, or tap "+ How to play" under any video.' }));

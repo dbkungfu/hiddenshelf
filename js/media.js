@@ -300,7 +300,24 @@ export async function notePublished(game, id, published) {
   emit(game);
 }
 
-export const VIDEO_LIMIT = 15;
+// ---- video length (1.58.4): one record per YouTube video, `vmeta:<id>`, { secs }, from the search results or the helper ----
+export const videoSecs = (id) => recs.get(`vmeta:${id}`)?.secs || 0;
+/** found: { [youtubeId]: secs }. Only new or changed lengths are saved. `game` is re-drawn afterwards. */
+export async function noteVideoSecs(game, found) {
+  let n = 0;
+  for (const [id, secs] of Object.entries(found || {})) {
+    if (!secs || !/^[A-Za-z0-9_-]{11}$/.test(id) || videoSecs(id) === secs) continue;
+    const key = `vmeta:${id}`;
+    const rec = { key, kind: 'vmeta', id, secs, updated_at: nowISO() };
+    recs.set(key, rec);
+    await store.put('media', key, rec);
+    n++;
+  }
+  if (n && game) emit(game);
+  return n;
+}
+
+export const VIDEO_LIMIT = 30;                // 15 until 1.58.3
 /** Which found videos to add to a game (1.48.2): skip ones it shows now; add while the game has fewer than VIDEO_LIMIT
  *  videos; past that, still add one from any channel the game has no video from yet. Videos you removed or hid before
  *  can be found again (1.48.4, the owner's choice): removing is not a block list.

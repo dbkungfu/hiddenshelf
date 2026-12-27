@@ -22,7 +22,7 @@ On an always-on home server (a small Linux box), run it as a service:
 which is --lan without opening a browser, and lets any device on the home network use Send to phone
 (on a PC, only the PC itself may send). tools/package_server.py builds a package with an install script.
 """
-import functools, http.server, ipaddress, json, os, re, socket, socketserver, sys, time, threading, urllib.parse, webbrowser
+import concurrent.futures, functools, http.server, ipaddress, json, os, re, socket, socketserver, sys, time, threading, urllib.parse, webbrowser
 
 sys.dont_write_bytecode = True                           # no __pycache__ folder inside the app folder
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -272,6 +272,13 @@ def _handle_of(text):
     return t if re.fullmatch(r"@[A-Za-z0-9._-]{3,30}", t) else ""
 
 
+def _safe_info(vid):
+    try:
+        return lookup.video_info(vid)
+    except Exception:
+        return {}
+
+
 def change_channels(req):
     """{'add': '@handle or link'} or {'remove': '@handle'}. Returns (status, body)."""
     with _channels_lock:
@@ -448,6 +455,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                             break
                         self.wfile.write(chunk)
                 return
+            if u.path == "/api/ytinfo":             # duration (and date) of up to 24 YouTube videos (1.58.4)
+                ids = [i for i in (q.get("ids") or "").split(",") if re.fullmatch(r"[A-Za-z0-9_-]{11}", i)][:24]
+                out = {}
+                with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+                    for vid, info in zip(ids, pool.map(lambda i: _safe_info(i), ids)):
+                        if info:
+                            out[vid] = info
+                return self._send(200, {"videos": out})
             if u.path == "/api/channels":           # the YouTube channels videos are picked from (1.56.0)
                 return self._send(200, {"channels": channel_rows(), "editable": self._may_send(), "changed": channels_path() != APP_CHANNELS})
             if u.path == "/api/ping":
