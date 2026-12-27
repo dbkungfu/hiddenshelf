@@ -102,6 +102,24 @@ function boxRow(g) {
   return el('div', { class: 'boxrow' }, sprite('owned', 'ic'), el('label', { for: 'dBox', text: 'Box size' }), sel);
 }
 
+/** Playable solo, your own say (1.57.4): follow BGG / the game data, or set it yourself (a fan-made solo variant). */
+function soloRow(g) {
+  const auto = 'soloAuto' in g ? g.soloAuto : g.solo;
+  const sel = el('select', { id: 'dSolo', 'aria-label': 'Playable solo' },
+    el('option', { value: '', text: `${g.wishOnly ? 'As on BoardGameGeek' : 'As in the game data'} (${auto === true ? 'yes' : 'no'})` }),
+    el('option', { value: 'yes', text: 'Yes, playable solo' }),
+    el('option', { value: 'no', text: 'No, not solo' }));
+  const own = status.soloOf(g.id);
+  sel.value = own === true ? 'yes' : own === false ? 'no' : '';
+  sel.addEventListener('change', async () => {
+    try {
+      await status.setSolo(g.id, sel.value === 'yes' ? true : sel.value === 'no' ? false : '');
+      toast(sel.value === 'yes' ? 'Marked playable solo' : sel.value === 'no' ? 'Marked not solo' : 'Playable solo follows BoardGameGeek again', 2500);
+    } catch (e) { toast(e.message || 'Could not change this.'); const o = status.soloOf(g.id); sel.value = o === true ? 'yes' : o === false ? 'no' : ''; }
+  });
+  return el('div', { class: 'boxrow' }, sprite('solo', 'ic'), el('label', { for: 'dSolo', text: 'Playable solo' }), sel);
+}
+
 /** The star falls from above and lands on the cover with a thud; the cover jolts. `delay` waits for the page to settle first. */
 function dropStar(delay = 0) {
   const star = $('#dRateStar'), art = $('#dCoverArt');
@@ -271,6 +289,7 @@ function statusBlock(g) {
     host_.append(el('div', { class: 'cullrow' }, sw, why), noteEl, el('div', { class: 'playrow' }, playBtn, playLine, minus));
   }
   host_.append(boxRow(g));       // games added in the app too (until 1.40.2 they had no picker)
+  host_.append(soloRow(g));      // your own say on Playable solo (1.57.4)
 }
 
 // ---- small icons -------------------------------------------------------------

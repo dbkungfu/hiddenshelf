@@ -94,6 +94,8 @@ There is no login: anyone on your home network can open it. Don't open its port 
 
 ## Update
 
+**27 December 2026 (v1.57.4):** You can set **Playable solo** yourself on a game's page while editing, for example when you have a fan-made solo variant, or turn it off. Games you add are also marked Playable solo when BoardGameGeek lists them for 1 player.
+
 **26 December 2026 (v1.57.0):** New **My files** section on a game's How to play tab: upload rulebooks, player aids, variants and campaigns (PDF or images), sorted by category. They are kept in the helper's folder so every device sees them, and **Export everything** now includes them.
 
 **24 December 2026 (v1.56.0):** New **YouTube channels** tab in the menu: see the channels videos are picked from, and add or remove channels right in the app instead of editing `channels.json`. On a home server your changes are kept in the data folder, so updates don't undo them.

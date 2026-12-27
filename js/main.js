@@ -110,7 +110,7 @@ function wishGame(id, rec) {
     id, title: rec.title, bgg: rec.bgg || null, wishOnly: true, info: i, hasInfo: !!i, year: Number(i?.year) || null,
     desc: i?.short || (i?.desc ? i.desc.slice(0, 220) : 'Not in the game data yet. The full profile arrives the next time the game data is rebuilt.'),
     players: i?.players || [0, 0], minutes: i?.minutes || [0, 0], weight: i?.weight || 0,
-    types: i?.types || [], mechanisms: i?.mechanisms || [], solo: null, franchise: null,
+    types: i?.types || [], mechanisms: i?.mechanisms || [], solo: Number(i?.players?.[0]) === 1 || null, franchise: null,   // 1.57.3: BGG says 1 player = playable solo
     aspect: 1, c1: art.c1, c2: art.c2, ph: art.url, coverUrl: art.url, hasGallery: false,
   };
 }
@@ -126,6 +126,18 @@ function syncWishGames() {
   S.games = [...S.base.filter((g) => !out.has(g.id)), ...rows.map(([id, r]) => wishGame(id, r))];
   S.byId = new Map(S.games.map((g) => [g.id, g]));
   return true;
+}
+
+/** Playable solo: your own say on a game (status.setSolo, 1.57.4) wins over BGG / the game data. Returns true if any changed. */
+function applySolo() {
+  let changed = false;
+  for (const g of S.games) {
+    if (!('soloAuto' in g)) g.soloAuto = g.solo;
+    const own = status.soloOf(g.id);
+    const v = own === undefined ? g.soloAuto : own;
+    if (g.solo !== v) { g.solo = v; changed = true; }
+  }
+  return changed;
 }
 
 function matches(g) {
@@ -1167,6 +1179,8 @@ const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'],
  *  (1.53.4): drop the oldest when adding one. The full history is in CHANGELOG.md. */
 const UPDATES_MAX = 5;
 const UPDATES = [
+  ['1.57.4', '27/dec/2026', 'Set Playable solo yourself on a game’s page while editing, for example for a fan-made solo variant. It can also turn solo off, or follow BoardGameGeek again.'],
+  ['1.57.3', '27/dec/2026', 'Games you add are marked Playable solo when BoardGameGeek lists them for 1 player, so they show up in the Playable solo filter.'],
   ['1.57.2', '26/dec/2026', 'Backup and sync now says that Export everything includes your game files, and that RESET leaves them alone.'],
   ['1.57.1', '26/dec/2026', 'How to play tab: My files now comes below Learn to play.'],
   ['1.57.0', '26/dec/2026', 'My files on a game’s How to play tab: upload rulebooks, player aids, variants and campaigns (PDF or images). They are kept in the helper’s folder for every device, and Export everything now includes them.'],
@@ -1538,6 +1552,7 @@ async function boot() {
 
   await Promise.all([images.init(), status.load(), media.init(), lookupAvailable()]);       // the helper decides whether "Add a game" is shown
   syncWishGames();
+  applySolo();
   // Phones are view only by default (1.45.1): they never switch to editing by themselves, and phones that an empty
   // shelf switched before are put back to view only once. The empty-shelf buttons (sample, restore) still turn editing on.
   if (fullscreen.isPhone()) {
@@ -1623,6 +1638,7 @@ async function boot() {
 
   status.onChange(() => {
     if (syncWishGames()) S.dirty = true;
+    if (applySolo()) S.dirty = true;
     // only the view on screen is refreshed: a hidden one is laid out again from the current list when you switch to it,
     // and refreshing it here could walk over games that are no longer in the list
     if (S.view === 'wall') wall.refresh(); else if (S.view === 'spines') spines.refresh();
