@@ -7,6 +7,7 @@ import * as media from './media.js';
 import * as library from './library.js';
 import { makeZip, readZip } from './zip.js';
 import { FILE_CATS, uploadFile } from './gamefiles.js';
+import { waitingTicks } from './toplists.js';
 import { APP_VERSION, SCHEMA_VERSION } from './version.js';
 import { checkCompat, nowISO, debounce } from './util.js';
 import { assertEditable } from './mode.js';
@@ -135,6 +136,19 @@ async function channelsForZip() {
   } catch { return null; }
 }
 
+/** The Trophy Shelf kept by the helper (1.64.0): its lists, favourites, watched ticks, removed videos and added years. */
+async function topsForZip() {
+  try {
+    const r = await fetch('api/toplists?export=1', { cache: 'no-store' });
+    if (!r.ok || !(r.headers.get('Content-Type') || '').includes('json')) return null;
+    const { backup } = await r.json();
+    if (!backup || !Object.keys(backup.videos || {}).length) return null;
+    const mine = waitingTicks();                                   // ticks from this device that the helper does not have yet
+    backup.watched = [...new Set([...backup.watched.filter((i) => mine[i] !== 0), ...Object.keys(mine).filter((i) => mine[i] && backup.videos[i])])];
+    return { name: 'trophy-shelf.json', data: JSON.stringify({ ...head('trophy_shelf'), min_app_version: '1.64.0', ...backup }) };
+  } catch { return null; }
+}
+
 export async function buildAll(onProgress = () => {}, { files: withFiles = true } = {}) {
   const files = [{ name: 'statuses.json', data: JSON.stringify(statusesObject(), null, 2) }];
   const lib = await library.exportData(head('library'));                       // the games themselves, so a blank app can be filled from this zip
@@ -149,6 +163,7 @@ export async function buildAll(onProgress = () => {}, { files: withFiles = true 
   }
   if (withFiles) files.push(...await gameFilesForZip((p) => onProgress(0.7 + p * 0.2)));    // rulebooks and other game files (1.57.0)
   if (withFiles) { const ch = await channelsForZip(); if (ch) files.push(ch); }               // the YouTube channel list (1.58.0)
+  if (withFiles) { const tp = await topsForZip(); if (tp) files.push(tp); }                   // the Trophy Shelf (1.64.0)
   onProgress(0.9);
   const blob = await makeZip(files);
   return { blob, filename: `hidden-shelf_${vTag()}_${stamp()}.zip` };
@@ -188,7 +203,7 @@ export async function readImport(fileList) {
       const c = checkCompat(data);
       if (!c.ok) { problems.push({ name: q.name, message: c.message }); continue; }
       if (data.file_type === 'collection' || data.file_type === 'index') { problems.push({ name: q.name, message: 'Game data comes with the app, so it was skipped. To update it, update the app.' }); continue; }
-      if (!['statuses', 'media', 'cover_pack', 'gallery_pack', 'library', 'game_files', 'youtube_channels'].includes(data.file_type)) { problems.push({ name: q.name, message: `Unknown file type "${data.file_type}".` }); continue; }
+      if (!['statuses', 'media', 'cover_pack', 'gallery_pack', 'library', 'game_files', 'youtube_channels', 'trophy_shelf'].includes(data.file_type)) { problems.push({ name: q.name, message: `Unknown file type "${data.file_type}".` }); continue; }
       items.push({ name: q.name, data, note: c.level === 'note' ? c.message : '', blobs: q.blobs });
     } catch (e) {
       problems.push({ name: q.name, message: e.message || 'Could not read this file.' });
@@ -213,6 +228,7 @@ export async function readImport(fileList) {
     else if (d.file_type === 'gallery_pack') sum.packPhotos = Object.keys(d.images || {}).length;
     else if (d.file_type === 'game_files') sum.gameFiles = (d.files || []).length;
     else if (d.file_type === 'youtube_channels') sum.channels = (d.channels || []).length;
+    else if (d.file_type === 'trophy_shelf') { sum.topLists = Object.keys(d.videos || {}).length; sum.topFavs = (d.favs || []).length; }
   }
   return { items, problems, sum };
 }
@@ -229,6 +245,7 @@ export function describeImport(sum) {
   if (sum.packCovers) bits.push(`${sum.packCovers} game covers`);
   if (sum.packPhotos) bits.push(`${sum.packPhotos} game photos`);
   if (sum.channels) bits.push(`${sum.channels} YouTube channel${sum.channels > 1 ? 's' : ''}`);
+  if (sum.topLists) bits.push(`the Trophy Shelf (${sum.topLists} videos${sum.topFavs ? `, ${sum.topFavs} in your favourites` : ''})`);
   if (sum.gameFiles) bits.push(`${sum.gameFiles} game file${sum.gameFiles > 1 ? 's' : ''} (rulebooks and others)`);
   return bits;
 }
@@ -245,6 +262,15 @@ export async function applyImport(read, mode = 'merge', onProgress = () => {}, {
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(r.status === 404 || r.status === 405 || r.status === 501 ? 'The YouTube channel list can only be restored where the helper runs (start.bat, run.bat or your home server).' : (j.error || `Could not restore the YouTube channels (${r.status}).`));
         report.push({ name, ok: true, message: `${j.added} YouTube channel${j.added === 1 ? '' : 's'} added back${j.added < (data.channels || []).length ? `, ${(data.channels || []).length - j.added} already on the list` : ''}. Channels on the list but not in the backup are kept.${n}` });
+        continue;
+      }
+      if (data.file_type === 'trophy_shelf') {                      // the Trophy Shelf back to the helper (1.64.0)
+        const { scanned_at, years, hidden, favs, watched, videos } = data;
+        const r = noteResponse(await fetch('api/toplists', { method: 'POST', headers: editHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ restore: { scanned_at, years, hidden, favs, watched, videos } }) }));
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !('lists' in j)) throw new Error([400, 404, 405, 501].includes(r.status) ? 'The Trophy Shelf can only be restored where an up-to-date helper runs (start.bat, run.bat or your home server).' : (j.error || `Could not restore the Trophy Shelf (${r.status}).`));
+        const had = Object.keys(videos || {}).length - j.lists;
+        report.push({ name, ok: true, message: `Trophy Shelf: ${j.lists} video${j.lists === 1 ? '' : 's'}, ${j.favs} favourite${j.favs === 1 ? '' : 's'} and ${j.watched} watched tick${j.watched === 1 ? '' : 's'} added back${had ? `, ${had} videos already there` : ''}. What was on it already is kept.${n}` });
         continue;
       }
       if (data.file_type === 'game_files') {                        // put the files back with the helper (1.57.0)

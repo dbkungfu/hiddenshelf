@@ -27,6 +27,7 @@ import concurrent.futures, functools, hashlib, hmac, http.server, ipaddress, jso
 sys.dont_write_bytecode = True                           # no __pycache__ folder inside the app folder
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lookup   # BoardGameGeek / YouTube lookup used by the "Add a game" form
+import toplists
 
 ROOT = os.path.dirname(os.path.abspath(__file__))        # this file sits in the app folder
 ARGS = sys.argv[1:]
@@ -482,6 +483,44 @@ def change_lock(req, token):
     return 400, {"error": "Nothing to do."}
 
 
+# ---- the Trophy Shelf (1.62.0): top lists from the YouTube channels, kept in <data>/toplists.json. See toplists.py ----
+TOPS = toplists.TopLists(os.path.join(DATA or os.path.join(os.path.dirname(ROOT), "data"), "toplists.json"))
+
+
+def change_tops(req):
+    """{scan:true} | {year:2019} | {hide:[ids]} | {unhide:true or [ids]} | {fav:[ids], on:bool} | {watched:[ids], unwatched:[ids]} | {drop_year:2019} | {add:link} | {restore:{...}}. Returns (status, body)."""
+    ids = lambda k: [str(i) for i in req[k][:300]] if isinstance(req.get(k), list) else []
+    if req.get("scan") or req.get("year"):
+        rows = channel_rows()
+        if not rows:
+            return 400, {"error": "There are no YouTube channels on the list yet. Add some in the menu, YouTube channels."}
+        year = 0
+        if req.get("year"):
+            year = req["year"] if isinstance(req["year"], int) else 0
+            if not 2006 <= year <= time.gmtime().tm_year:
+                return 400, {"error": f"Type a year from 2006 to {time.gmtime().tm_year}."}
+        if not TOPS.start(rows, year):
+            return 409, {"error": "A search is already running. Try again when it is done."}
+        return 200, {"job": TOPS.status()}
+    if isinstance(req.get("restore"), dict):               # from a backup (1.64.0): adds what is missing, keeps the rest
+        return 200, {"ok": True, **TOPS.restore(req["restore"])}
+    if isinstance(req.get("add"), str):                    # one video by its link (1.64.0)
+        return TOPS.add(req["add"][:500])
+    if ids("hide"):
+        TOPS.hide(ids("hide"))
+    elif req.get("unhide"):
+        TOPS.unhide(ids("unhide") or None)              # some of them (1.64.0), or true for all
+    elif ids("fav"):
+        TOPS.fav(ids("fav"), bool(req.get("on")))
+    elif ids("watched") or ids("unwatched"):
+        TOPS.watch(ids("watched"), ids("unwatched"))
+    elif isinstance(req.get("drop_year"), int):
+        TOPS.drop_year(req["drop_year"])
+    else:
+        return 400, {"error": "Nothing to do."}
+    return 200, {"ok": True}
+
+
 # "Send to phone": the PC's own page hands over a backup zip, a phone on the home network fetches it.
 # Kept in memory only, for HANDOFF_TTL seconds, and only the PC itself (127.0.0.1) may hand one over.
 HANDOFF_TTL = 30 * 60
@@ -579,6 +618,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self._send(400, {"error": "Nothing to change."})
             code, body = change_channels(req)
             return self._send(code, body)
+        if u.path == "/api/toplists":            # scan, find a year, hide or favourite a list (1.62.0)
+            if not self._may_send():
+                return self._send(403, {"error": "Only this PC, or a device on the home network when this is the home server, can change the Trophy Shelf."})
+            if not self._edit_ok():
+                return self._locked()
+            size = int(self.headers.get("Content-Length") or 0)
+            try:
+                req = json.loads(self.rfile.read(size) if 0 < size < 20_000_000 else b"{}")
+                assert isinstance(req, dict)
+            except (ValueError, AssertionError):
+                return self._send(400, {"error": "Nothing to do."})
+            code, body = change_tops(req)
+            return self._send(code, body)
         if u.path == "/api/lock":                # set up, unlock, lock or change the edit lock (1.60.0)
             if not self._may_send():
                 return self._send(403, {"error": "Only this PC, or a device on the home network when this is the home server, can unlock editing."})
@@ -650,6 +702,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self._send(200, {"videos": out})
             if u.path == "/api/channels":           # the YouTube channels videos are picked from (1.56.0)
                 return self._send(200, {"channels": channel_rows(), "editable": self._may_send(), "changed": channels_path() != APP_CHANNELS})
+            if u.path == "/api/toplists":           # the Trophy Shelf; ?status=1 is only how far a search has got (1.62.0)
+                if q.get("status") == "1":
+                    return self._send(200, {"job": TOPS.status()})
+                if q.get("export") == "1":           # for Export everything (1.64.0)
+                    return self._send(200, {"backup": TOPS.export()})
+                if TOPS.stale() and channel_rows():
+                    TOPS.start(channel_rows())       # a week old: look for new lists while the page is read
+                return self._send(200, {**TOPS.view(channel_rows()), "editable": self._may_send()})
             if u.path == "/api/lock":               # is editing locked, the grid to show, and is this device's pass still good (1.60.0)
                 return self._send(200, lock_state(self.headers.get("X-Edit-Pass") or "", q.get("fresh") == "1"))
             if u.path == "/api/ping":

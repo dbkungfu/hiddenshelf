@@ -38,6 +38,44 @@ export function confetti(from, { count = 70, power = 1 } = {}) {
   setTimeout(() => box.remove(), longest + 100);
 }
 
+// ---- a card that lands on the screen: the game page, and the Trophy Shelf's video window -------------------------
+export const FLIP_MS = 1100, SHAKE_MS = 1500;
+/** `card` (.card-flip) starts face down at the place and size of `src`, turns over on its way to the middle, flashes, and
+ *  rattles as if dropped on a table. Returns false when Cinematic effects are off, so nothing moved. */
+export function flipOpen(card, flash, src) {
+  card.getAnimations().forEach((a) => a.cancel());
+  card.classList.remove('flipping');
+  flash.getAnimations().forEach((a) => a.cancel());
+  if (!fxOn()) return false;
+  const total = FLIP_MS + SHAKE_MS, f = FLIP_MS / total, P = 'perspective(1800px)';
+  let from = `translate(0px, 40px) ${P} rotateY(-180deg) scale(.82, .82)`, hold = 0.18;
+  const r = src?.getBoundingClientRect?.();
+  if (r && r.width && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight) {
+    const c = card.getBoundingClientRect();                       // the page's own place (no animation is running yet)
+    const sx = r.left + r.width / 2 - (c.left + c.width / 2), sy = r.top + r.height / 2 - (c.top + c.height / 2);
+    const kx = Math.max(0.04, Math.min(0.6, r.width / c.width)), ky = Math.max(0.04, Math.min(0.6, r.height / c.height));   // the page starts as wide and tall as the game it comes from
+    from = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) ${P} rotateY(-180deg) scale(${kx.toFixed(3)}, ${ky.toFixed(3)})`;
+    hold = 0.06;
+  }
+  const frames = [
+    { offset: 0, transform: from, easing: 'linear' },
+    { offset: f * hold, transform: from, easing: 'cubic-bezier(.4,.02,.2,1)' },
+    { offset: f * 0.86, transform: `translate(0px, -6px) ${P} rotateY(5deg) scale(1.015, 1.015)`, easing: 'ease-in-out' },
+    { offset: f, transform: `translate(0px, 0px) ${P} rotateY(0deg) scale(1, 1)` },
+  ];
+  const N = 30;
+  for (let i = 1; i <= N; i++) {
+    const t = i / N, amp = Math.pow(1 - t, 1.5), sgn = i % 2 ? 1 : -1;
+    frames.push({ offset: f + (1 - f) * t, transform: i === N ? `translate(0px, 0px) ${P} rotate(0deg)` : `translate(${(sgn * 5 * amp).toFixed(2)}px, ${(-Math.abs(sgn * 1.8 * amp)).toFixed(2)}px) ${P} rotate(${(-sgn * 0.7 * amp).toFixed(3)}deg)` });
+  }
+  card.classList.add('flipping');
+  const run = card.animate(frames, { duration: total, easing: 'linear', fill: 'none' });
+  const done = () => card.classList.remove('flipping');
+  run.addEventListener('finish', done); run.addEventListener('cancel', done);
+  flash.animate([{ opacity: 0 }, { opacity: 0, offset: f * 0.9 }, { opacity: 0.4, offset: f + 0.015 }, { opacity: 0 }], { duration: total * 0.4, easing: 'ease-out' });
+  return true;
+}
+
 // ---- the game page closes with a sweep of gold light ------------------------------------------------------------
 let liveSweep = [];                                             // the loose light elements, so a reopen can clear them at once
 let liveDust = null;                                            // the dust canvas, which is left to finish when the sweep itself is cleared
@@ -68,13 +106,14 @@ function easeTable(x1, y1, x2, y2) {
  * The element (the game page) is wiped away by a soft band of warm light that sweeps across it, left to right, like the wipe
  * at the end of a scene. The page is cut away behind the band (a mask that slides along), a thin gold line with a faint halo
  * rides the edge of the cut, and a small glow lingers where the band leaves. Only the page and two light elements move.
- * `ms` is the whole length. Returns { clear } to take it all off again.
+ * `ms` is the whole length; `host` and `dustHost` are where the light and the dust go (inside a window opened with showModal,
+ * which would otherwise cover them). Returns { clear } to take it all off again.
  */
-export function lightSweep(el, { ms = 800 } = {}) {
+export function lightSweep(el, { ms = 800, host = el.closest('.detail') || document.body, dustHost = document.body } = {}) {
   if (!fxOn()) return { clear() {} };
   const R = el.getBoundingClientRect();
   if (R.width < 40 || R.height < 40) return { clear() {} };
-  const host = el.closest('.detail') || document.body, H0 = host.getBoundingClientRect();
+  const H0 = host.getBoundingClientRect();
   const clear = () => unsweep(el);
   const dur = ms * 0.88, ease = 'cubic-bezier(.45,.05,.3,1)';
   // the cut: the page is opaque ahead of the band and gone behind it; the mask image is two and a half pages wide and slides across
@@ -130,7 +169,7 @@ export function lightSweep(el, { ms = 800 } = {}) {
     cv.width = Math.round(W2 * dpr); cv.height = Math.round(H2 * dpr);
     const g = cv.getContext('2d');
     if (g) {
-      document.body.append(cv);
+      dustHost.append(cv);
       let alive = true;
       const stop = () => { if (!alive) return; alive = false; cv.remove(); if (liveDust && liveDust.cv === cv) liveDust = null; };
       liveDust = { cv, stop };

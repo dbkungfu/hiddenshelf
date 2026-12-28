@@ -10,6 +10,7 @@ const ROWS = [
   ['Add a game by pasting its BoardGameGeek link', YES, NO],
   ['Add from a BoardGameGeek collection (CSV)', YES, NO],
   ['Box cover, details and how-to videos found for you', YES, NO],
+  ['The Trophy Shelf: top lists from your YouTube channels', YES, NO],
 ];
 
 const STARS = [['1 to 2', '1 star'], ['3 to 4', '2 stars'], ['5 to 6', '3 stars'], ['7 to 8', '4 stars'], ['9 to 10', '5 stars']];

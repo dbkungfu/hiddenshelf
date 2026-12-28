@@ -43,11 +43,13 @@
         <button type="button" class="icon" data-view="carousel" aria-pressed="true" aria-label="Carousel" data-tip="Carousel"><svg class="ic" aria-hidden="true"><use href="#i-view_flow"/></svg></button>
         <button type="button" class="icon" data-view="wall" aria-pressed="false" aria-label="Wall of games" data-tip="Wall of games"><svg class="ic" aria-hidden="true"><use href="#i-view_wall"/></svg></button>
         <button type="button" class="icon" data-view="spines" aria-pressed="false" aria-label="Spine shelf" data-tip="Spine shelf"><svg class="ic" aria-hidden="true"><use href="#i-view_spines"/></svg></button>
+        <button type="button" class="icon cupbtn" data-tops aria-pressed="false" aria-label="The Trophy Shelf: top lists from your YouTube channels" data-tip="Trophy Shelf" hidden><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg></button>
       </div>
       <button type="button" class="icon" id="viewBtn" aria-label="Show the wall of games" data-tip="Wall of games"><svg class="ic" aria-hidden="true"><use id="viewUse" href="#i-view_wall"/></svg></button>
       <button type="button" class="icon" id="pickBtn" aria-label="Pick a game to play" title="Pick a game to play">
         <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1.2" class="f"/><circle cx="15" cy="15" r="1.2" class="f"/><circle cx="15" cy="9" r="1.2" class="f"/><circle cx="9" cy="15" r="1.2" class="f"/></svg>
       </button>
+      <button type="button" class="icon cupbtn" id="topsBtn" aria-pressed="false" aria-label="The Trophy Shelf: top lists from your YouTube channels" data-tip="Trophy Shelf" hidden><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg></button>
       <button type="button" class="icon" id="fxBtn" aria-label="Cinematic effects are on. Tap to turn them off" data-tip="Cinematic effects on" aria-pressed="true"><svg class="ic" aria-hidden="true"><use id="fxUse" href="#i-cine_on"/></svg></button>
       <button type="button" class="icon" id="fsBtn" aria-label="Full screen" data-tip="Full screen" aria-pressed="false" hidden><svg class="ic" aria-hidden="true"><use id="fsUse" href="#i-fs_on"/></svg></button>
       <button type="button" class="icon" id="soundBtn" aria-label="Sound is on. Tap to turn it off" data-tip="Sound on" aria-pressed="true"><svg class="ic" aria-hidden="true"><use id="soundUse" href="#i-sound_on"/></svg></button>
@@ -61,6 +63,7 @@
   </header>
 
   <div class="chips" id="chips" role="group" aria-label="Quick filters"></div>
+  <div class="chips" id="tpChips" role="group" aria-label="Filters for the top lists" hidden></div>
 
   <main class="stage" id="stage" tabindex="0" aria-label="Game carousel. Use the arrow keys to browse, Enter to open.">
     <div class="floor" aria-hidden="true"></div>
@@ -106,6 +109,11 @@
       <p class="empty-text" id="spineEmptyText"></p>
       <button type="button" class="btn" id="spineEmptyReset">Clear filters</button>
     </div>
+  </section>
+
+  <section class="tops" id="tops" hidden tabindex="-1" aria-label="The Trophy Shelf: top lists from your YouTube channels">
+    <div class="tp-job" id="tpJob" role="status" aria-live="polite"></div>
+    <div id="tpList"></div>
   </section>
 
   <section class="info" id="info" aria-live="polite">

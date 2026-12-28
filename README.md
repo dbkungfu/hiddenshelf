@@ -94,6 +94,8 @@ There is no login: anyone on your home network can open it. Don't open its port 
 
 ## Update
 
+**28 December 2026 (v1.62.0):** New **Trophy Shelf** page (the cup at the top, or T): top 10s, rankings and best-of lists from your YouTube channels, on a wooden shelf for each of the last 3 years, plus the most anticipated games. Filter by topic or channel, star your **favourites**, and use **Find year** to add an older year. It needs the helper.
+
 **28 December 2026 (v1.60.5 to v1.61.5):** The Genuine / Bootleg / Print & play stamp now sits on the bottom-left corner of a game's cover and looks hand-pressed, with patches of missing ink, while the word on it stays easy to read.
 
 **28 December 2026 (v1.61.0 to v1.61.1):** Genuine games now get a shiny gold-foil stamp on the cover, with raised edges so it stands out on bright box art and a glint of light that sweeps across it now and then.

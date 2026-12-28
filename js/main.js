@@ -31,6 +31,7 @@ import { initPeek } from './peek.js';
 import { playPick, stopPick, when } from './pickstage.js';
 import { renderChannels } from './channels.js';
 import * as editlock from './editlock.js';
+import * as tops from './toplists.js';
 
 // ---------------------------------------------------------------------------
 // state
@@ -375,7 +376,9 @@ function paintView() {
   $('#app').dataset.view = S.view;
   $('#wall').hidden = S.view !== 'wall';
   $('#spines').hidden = S.view !== 'spines';
-  for (const b of $$('#viewSeg button')) b.setAttribute('aria-pressed', String(b.dataset.view === S.view));
+  const cup = tops.isOpen();                      // the Trophy Shelf lies over the view, which waits underneath (1.63.0)
+  for (const b of $$('#viewSeg [data-view]')) b.setAttribute('aria-pressed', String(!cup && b.dataset.view === S.view));
+  for (const b of $$('.cupbtn')) b.setAttribute('aria-pressed', String(cup));
   const next = VIEWS[(VIEWS.indexOf(S.view) + 1) % VIEWS.length];
   const nm = VIEW_NAME[next];
   const b = $('#viewBtn');
@@ -386,6 +389,7 @@ const VIEWS = ['carousel', 'wall', 'spines'];
 const VIEW_NAME = { carousel: 'Carousel', wall: 'Wall of games', spines: 'Spine shelf' };
 
 function setView(v) {
+  tops.closeTops();
   if (v === S.view) return;
   const at = viewIndex();                       // read where you are while the old view is still showing
   const from = S.view;
@@ -537,7 +541,7 @@ function renderTabs() {
   for (const g of S.games) { if (!onCullList(g)) counts[status.statusOf(g.id)]++; }      // culled games are not counted on the Owned tab (the All tab still has them)
   for (const b of $$('#tabs button')) {
     const t = b.dataset.tab;
-    b.setAttribute('aria-pressed', String(t === S.tab));
+    b.setAttribute('aria-pressed', String(t === S.tab && !tops.isOpen()));
     b.querySelector('.n').textContent = counts[t];
   }
   // the same five as one button where the row is too narrow for them (1.47.0)
@@ -578,6 +582,7 @@ function openPop(btn, label, items) {
   const r = btn.getBoundingClientRect();
   popMenu.style.left = `${clamp(r.left, 8, innerWidth - popMenu.offsetWidth - 8)}px`;
   popMenu.style.top = `${r.bottom + 6}px`;
+  popMenu.style.maxHeight = `${Math.max(160, innerHeight - r.bottom - 18)}px`;     // a long list (channels) scrolls
   (popMenu.querySelector('[aria-checked="true"]') || popMenu.querySelector('button')).focus();
   document.addEventListener('pointerdown', onPopAway, true);
   document.addEventListener('keydown', onPopKey, true);
@@ -706,6 +711,8 @@ let lookupOn = false, lookupAt = 0, canSend = false, syncOn = false;   // canSen
 let lockSet = false;                                              // the helper has an edit lock (1.60.0)
 async function lookupAvailable() {
   try { const r = await fetch('api/ping', { cache: 'no-store', signal: AbortSignal.timeout(2500) }); const j = r.ok ? await r.json() : {}; lookupOn = j.lookup === true; canSend = lookupOn && (j.send === true || (j.send === undefined && onServer())); } catch { lookupOn = false; canSend = false; }
+  for (const c of $$('.cupbtn')) c.hidden = !lookupOn;            // the Trophy Shelf is kept by the helper (1.62.0)
+  if (!lookupOn) tops.closeTops();
   lookupAt = Date.now();
   return lookupOn;
 }
@@ -740,7 +747,7 @@ async function saveNewGame({ title, bgg = '', note = '', info = null }, as) {
 }
 
 function finishAdd(id, text, as) {
-  $('#wishAdd').close();
+  $('#wishAdd').close(); tops.closeTops();
   S.tab = as === 'owned' ? 'owned' : 'wish'; S.chips.clear(); S.q = ''; searchInput.value = '';
   S.adv = { ...ADV0 };
   applyFilter(id);
@@ -886,6 +893,7 @@ async function openWishAdd() {
 $('#tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-tab]');
   if (!b) return;
+  tops.closeTops();
   S.tab = b.dataset.tab;
   applyFilter(null);
 });
@@ -926,13 +934,13 @@ $('#emptyReset').addEventListener('click', () => {
 const searchBox = $('#search'), searchInput = $('#searchInput');
 function openSearch(open) {
   searchBox.classList.toggle('open', open);
-  if (open) searchInput.focus(); else { searchInput.value = ''; if (S.q) { S.q = ''; applyFilter(); } searchInput.blur(); }
+  if (open) searchInput.focus(); else if (tops.isOpen()) { searchInput.value = ''; tops.searchTops(''); searchInput.blur(); } else { searchInput.value = ''; if (S.q) { S.q = ''; applyFilter(); } searchInput.blur(); }
 }
 $('#searchBtn').addEventListener('click', () => openSearch(!searchBox.classList.contains('open')));
-searchInput.addEventListener('input', debounce(() => { S.q = norm(searchInput.value.trim()); applyFilter(null); }, 120));
+searchInput.addEventListener('input', debounce(() => { if (tops.isOpen()) { tops.searchTops(searchInput.value.trim()); return; } S.q = norm(searchInput.value.trim()); applyFilter(null); }, 120));
 searchInput.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { e.stopPropagation(); openSearch(false); }
-  if (e.key === 'Enter') { searchInput.blur(); $('#stage').focus(); }
+  if (e.key === 'Enter') { searchInput.blur(); $(tops.isOpen() ? '#tops' : '#stage').focus(); }
 });
 
 // advanced filters dialog
@@ -1018,6 +1026,7 @@ function openFromWall(i, art) {
   detail.openDetail(g, detailDeps, art);
 }
 function goToGame(id) {
+  tops.closeTops();
   if (!S.list.some((g) => g.id === id)) {
     S.tab = 'all'; S.chips.clear(); S.q = ''; searchInput.value = '';
     S.adv = { ...ADV0 };
@@ -1170,7 +1179,7 @@ paintFx();
 
 const SHORTCUTS = [
   [['←', '→'], 'Browse the carousel'], [['PgUp', 'PgDn'], 'Jump ten games'], [['Home', 'End'], 'First or last game'],
-  [['Enter'], 'Open the game'], [['/'], 'Search'], [['V'], 'Next view: carousel, wall, spine shelf'],
+  [['Enter'], 'Open the game'], [['/'], 'Search'], [['T'], 'The Trophy Shelf: top lists from your YouTube channels'], [['V'], 'Next view: carousel, wall, spine shelf'],
   [['1', '2', '3', '4', '5'], 'Owned, Sold, Given away, Wish, All'], [['P'], 'Pick a game to play'],
   [['S'], 'Collection at a glance'], [['M'], 'Sound on or off (the speaker at the top)'], [['F'], 'Full screen on or off'], [['?'], 'This list'], [['Esc'], 'Close whatever is open'],
 ];
@@ -1187,6 +1196,16 @@ const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'],
  *  (1.53.4): drop the oldest when adding one. The full history is in CHANGELOG.md. */
 const UPDATES_MAX = 5;
 const UPDATES = [
+  ['1.64.2', '28/dec/2026', 'Adding a Trophy Shelf list to your favourites, or taking it off, now needs editing on too. In view only, your favourites still show their star.'],
+  ['1.64.1', '28/dec/2026', 'On the Trophy Shelf, adding and removing videos or years and searching for new lists now show only while editing is allowed.'],
+  ['1.64.0', '28/dec/2026', 'Trophy Shelf: add any YouTube video by its link (its year is worked out for you), or remove one with the X on it and put it back later. Export everything and Restore now include the Trophy Shelf: lists, favourites, watched ticks and removed videos.'],
+  ['1.63.0', '28/dec/2026', 'The Trophy Shelf is now a view inside Hidden Shelf, next to the carousel, wall and spines: same header, filters and search. New Not watched filter, and the page numbers are above the videos.'],
+  ['1.62.5', '28/dec/2026', 'Trophy Shelf: lists are split into pages. Use the page numbers or Next page, instead of an ever longer list.'],
+  ['1.62.4', '28/dec/2026', 'Trophy Shelf: a small tick appears on videos you have watched, by itself when 20 seconds or less are left. You can also mark one as watched, or undo it.'],
+  ['1.62.3', '28/dec/2026', 'Trophy Shelf videos open like a game page: the card flies out of its tile, turns over and rattles as it lands, and closes with a sweep of light. Follows the Cinematic effects switch.'],
+  ['1.62.2', '28/dec/2026', 'The Trophy Shelf now has the same look and colours as the rest of Hidden Shelf.'],
+  ['1.62.1', '28/dec/2026', 'Trophy Shelf: shows one year at a time, chosen from a Year list and remembered, and a Home button takes you back to your shelf.'],
+  ['1.62.0', '28/dec/2026', 'New: the Trophy Shelf (the cup at the top, or T). Top 10s, rankings and best-of lists from your YouTube channels, a shelf per year, with topics, favourites and Find year. Needs the helper.'],
   ['1.61.5', '28/dec/2026', 'The copy stamp is a little smaller.'],
   ['1.61.4', '28/dec/2026', 'The copy stamp is tilted a little more, like a stamp pressed by hand.'],
   ['1.61.3', '28/dec/2026', 'The copy stamp now sits just inside the cover’s bottom-left corner instead of hanging over its edge.'],
@@ -1315,7 +1334,7 @@ async function renderSettings(animate = false) {
     syncSec,
     el('section', { class: 'sec' },
       el('h3', { text: 'Backup and sync' }),
-      el('p', { text: `Your status changes, photos and videos live in this browser (${status.size()} status changes, ${mediaSum.photos} photos, ${mediaSum.videos} videos so far). Export everything into one zip file to keep a backup or to move it to your other device.${lookupOn ? ' The zip also includes the game files (rulebooks, player aids, variants and campaigns) and the YouTube channel list kept by the helper, so it can be large. Those files are not copied between devices: every device opens them from the helper.' : ''} ${simple ? 'To bring a backup back, allow editing first (the lock at the top).' : 'To bring it back, choose that zip with Restore; you will be asked whether to merge or replace.'}` }),
+      el('p', { text: `Your status changes, photos and videos live in this browser (${status.size()} status changes, ${mediaSum.photos} photos, ${mediaSum.videos} videos so far). Export everything into one zip file to keep a backup or to move it to your other device.${lookupOn ? ' The zip also includes the game files (rulebooks, player aids, variants and campaigns), the YouTube channel list and the Trophy Shelf (lists, favourites, watched ticks) kept by the helper, so it can be large. Those files are not copied between devices: every device opens them from the helper.' : ''} ${simple ? 'To bring a backup back, allow editing first (the lock at the top).' : 'To bring it back, choose that zip with Restore; you will be asked whether to merge or replace.'}` }),
       el('div', { class: 'btns' }, zipBtn, importBtn, sendBtn, getBtn),
       sendBtn ? el('p', { style: 'margin-top:10px', text: 'Send to client puts this shelf on another device on the same Wi-Fi (a phone, a tablet, another computer): a QR code opens it there. On a PC the server is the helper started with start-lan.bat.' }) : null,
       getBtn ? el('p', { style: 'margin-top:10px', text: 'Get my shelf from the server fetches what another device sent with Send to client, and asks whether to merge or replace.' }) : null,
@@ -1479,6 +1498,28 @@ async function editForEmpty() {
   setMode('advanced');
   return true;
 }
+/** For the Trophy Shelf (1.62.0): make sure editing is on, asking for the 3 words if needed. */
+async function allowEdit() {
+  if (!isSimple()) return true;
+  const ok = await editlock.requestEdit();
+  if (!ok) return false;
+  lockSet = true; setMode('advanced');
+  return true;
+}
+let gameSearch = '';                                              // what was typed for the games, while the search box looks for lists
+/** The Trophy Shelf opened or closed: which button is lit, and what the search box is for. */
+function topsChanged() {
+  const on = tops.isOpen();
+  closePop(); closeSortMenu();
+  if (on) gameSearch = searchInput.value;
+  searchInput.value = on ? '' : gameSearch;
+  searchBox.classList.toggle('open', !!searchInput.value);
+  searchInput.placeholder = on ? 'Find a list' : 'Find a game';
+  searchInput.setAttribute('aria-label', searchInput.placeholder);
+  paintView(); renderTabs();
+}
+const showTops = () => { if (tops.isOpen()) tops.closeTops(); else if (lookupOn) tops.openTops({ allowEdit, openPop, chevron: sortChevron, onChange: topsChanged }); else toast('The Trophy Shelf needs the helper (start.bat, run.bat or your home server).'); };
+for (const c of $$('.cupbtn')) c.addEventListener('click', showTops);
 window.addEventListener('shelf:locked', () => {                    // the helper turned down a change: this device has no good pass
   if (!isSimple()) setMode('simple');
   toast('Editing is locked. Tap the lock at the top and enter your 3 words, then try again.', 7000);
@@ -1545,11 +1586,17 @@ window.addEventListener('keydown', (e) => {
   if (typing || detail.isOpen() || document.querySelector('dialog[open]')) return;
   if (e.key === '?') { e.preventDefault(); showKeys(); return; }
   if (e.key === 'v' || e.key === 'V') { e.preventDefault(); setView(VIEWS[(VIEWS.indexOf(S.view) + 1) % VIEWS.length]); return; }
+  if (e.key === 't' || e.key === 'T') { e.preventDefault(); showTops(); return; }
   if (e.key === 's' || e.key === 'S') { e.preventDefault(); showStats(); return; }
   if (e.key === 'm' || e.key === 'M') { e.preventDefault(); toggleSound(); return; }
   if ((e.key === 'f' || e.key === 'F') && fullscreen.supported()) { e.preventDefault(); fullscreen.toggle(); return; }
   if (e.key === 'p' || e.key === 'P') { e.preventDefault(); $('#pickBtn').click(); return; }
   if (/^[1-5]$/.test(e.key)) { e.preventDefault(); $(`#tabs button[data-tab="${['owned', 'sold', 'given_away', 'wish', 'all'][Number(e.key) - 1]}"]`)?.click(); return; }
+  if (tops.isOpen()) {                             // the Trophy Shelf: Left and Right turn the page, Escape goes back to the games
+    if (e.key === 'Escape') { e.preventDefault(); tops.closeTops(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); tops.stepTops(e.key === 'ArrowLeft' ? -1 : 1); }
+    return;
+  }
   if (S.view === 'spines' && !t.closest?.('a, select')) {         // the shelves: Left and Right go to the next shelf
     const to = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (to) { e.preventDefault(); spines.stepPage(to); return; }
@@ -1635,7 +1682,7 @@ async function boot() {
     onOpen: () => openCurrent(),
   });
   autoplay.init({
-    canRun: () => S.view === 'carousel' && S.list.length > 1 && !detail.isOpen() && !document.querySelector('dialog[open]') && !document.hidden
+    canRun: () => S.view === 'carousel' && !tops.isOpen() && S.list.length > 1 && !detail.isOpen() && !document.querySelector('dialog[open]') && !document.hidden
       && $('#welcome').hidden && !$('#stage').classList.contains('dragging') && !document.activeElement?.matches?.('input, textarea, select'),
     next: () => cf.stepWrap(1),
     paint: paintAuto,
@@ -1690,7 +1737,7 @@ async function boot() {
   });
   paintView();
   $('#viewBtn').addEventListener('click', () => setView(VIEWS[(VIEWS.indexOf(S.view) + 1) % VIEWS.length]));
-  for (const vb of $$('#viewSeg button')) vb.addEventListener('click', () => setView(vb.dataset.view));
+  for (const vb of $$('#viewSeg [data-view]')) vb.addEventListener('click', () => setView(vb.dataset.view));
   $('#spineEmptyReset').addEventListener('click', () => $('#emptyReset').click());
   $('#wallEmptyReset').addEventListener('click', () => $('#emptyReset').click());
 

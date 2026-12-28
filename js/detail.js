@@ -10,7 +10,7 @@ import { stamp } from './stamp.js';
 import { isSimple, onMode } from './mode.js';
 import { sfx } from './sfx.js';
 import * as library from './library.js';
-import { confetti, lightSweep, unsweep } from './fx.js';
+import { confetti, flipOpen, FLIP_MS, lightSweep, unsweep } from './fx.js';
 import { filesSection } from './gamefiles.js';
 import { copyStamp, COPY_KINDS } from './copystamp.js';
 
@@ -1185,40 +1185,9 @@ export async function show(g, d) {
 // of the game that was clicked (a cover, a wall tile, a spine), as small as that game, then grows and turns over on
 // its way to the middle with a flash of light as the front arrives, and finally rattles for a second and a half as if
 // it had been dropped on a table. `src` is the clicked element; without one the page starts just below the middle.
-const FLIP_MS = 1100, SHAKE_MS = 1500;
+// The turning and rattling itself is flipOpen in fx.js, shared with the Trophy Shelf's video window (1.62.3).
 function pageFlip(src) {
-  const card = $('#cardFlip'), flash = $('#cardFlash');
-  card.getAnimations().forEach((a) => a.cancel());
-  card.classList.remove('flipping');
-  flash.getAnimations().forEach((a) => a.cancel());
-  if (!fxOn()) return;
-  const total = FLIP_MS + SHAKE_MS, f = FLIP_MS / total, P = 'perspective(1800px)';
-  let from = `translate(0px, 40px) ${P} rotateY(-180deg) scale(.82, .82)`, hold = 0.18;
-  const r = src?.getBoundingClientRect?.();
-  if (r && r.width && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight) {
-    const c = card.getBoundingClientRect();                       // the page's own place (no animation is running yet)
-    const sx = r.left + r.width / 2 - (c.left + c.width / 2), sy = r.top + r.height / 2 - (c.top + c.height / 2);
-    const kx = Math.max(0.04, Math.min(0.6, r.width / c.width)), ky = Math.max(0.04, Math.min(0.6, r.height / c.height));   // the page starts as wide and tall as the game it comes from
-    from = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) ${P} rotateY(-180deg) scale(${kx.toFixed(3)}, ${ky.toFixed(3)})`;
-    hold = 0.06;
-  }
-  const frames = [
-    { offset: 0, transform: from, easing: 'linear' },
-    { offset: f * hold, transform: from, easing: 'cubic-bezier(.4,.02,.2,1)' },
-    { offset: f * 0.86, transform: `translate(0px, -6px) ${P} rotateY(5deg) scale(1.015, 1.015)`, easing: 'ease-in-out' },
-    { offset: f, transform: `translate(0px, 0px) ${P} rotateY(0deg) scale(1, 1)` },
-  ];
-  const N = 30;
-  for (let i = 1; i <= N; i++) {
-    const t = i / N, amp = Math.pow(1 - t, 1.5), sgn = i % 2 ? 1 : -1;
-    frames.push({ offset: f + (1 - f) * t, transform: i === N ? `translate(0px, 0px) ${P} rotate(0deg)` : `translate(${(sgn * 5 * amp).toFixed(2)}px, ${(-Math.abs(sgn * 1.8 * amp)).toFixed(2)}px) ${P} rotate(${(-sgn * 0.7 * amp).toFixed(3)}deg)` });
-  }
-  card.classList.add('flipping');
-  setTimeout(shineSweep, FLIP_MS + 150, token);
-  const run = card.animate(frames, { duration: total, easing: 'linear', fill: 'none' });
-  const done = () => card.classList.remove('flipping');
-  run.addEventListener('finish', done); run.addEventListener('cancel', done);
-  flash.animate([{ opacity: 0 }, { opacity: 0, offset: f * 0.9 }, { opacity: 0.4, offset: f + 0.015 }, { opacity: 0 }], { duration: total * 0.4, easing: 'ease-out' });
+  if (flipOpen($('#cardFlip'), $('#cardFlash'), src)) setTimeout(shineSweep, FLIP_MS + 150, token);
 }
 
 // ---- the cover catches the light ----------------------------------------------------
