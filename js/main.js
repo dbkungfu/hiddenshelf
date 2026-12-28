@@ -30,6 +30,7 @@ import { renderStats } from './stats.js';
 import { initPeek } from './peek.js';
 import { playPick, stopPick, when } from './pickstage.js';
 import { renderChannels } from './channels.js';
+import * as editlock from './editlock.js';
 
 // ---------------------------------------------------------------------------
 // state
@@ -702,6 +703,7 @@ const openHowTo = () => openSettings('howto');
 const parseBgg = (s) => (s.match(/boardgame(?:expansion)?\/(\d+)/i) || s.match(/^\s*(\d{1,7})\s*$/) || [])[1] || '';
 // ---- automatic lookup (needs serve.py, which start.bat and run.bat run; a plain web server or a hosted copy has no lookup) ----
 let lookupOn = false, lookupAt = 0, canSend = false, syncOn = false;   // canSend: the server lets this device use Send to client; syncOn: the shelf is kept on the server
+let lockSet = false;                                              // the helper has an edit lock (1.60.0)
 async function lookupAvailable() {
   try { const r = await fetch('api/ping', { cache: 'no-store', signal: AbortSignal.timeout(2500) }); const j = r.ok ? await r.json() : {}; lookupOn = j.lookup === true; canSend = lookupOn && (j.send === true || (j.send === undefined && onServer())); } catch { lookupOn = false; canSend = false; }
   lookupAt = Date.now();
@@ -893,19 +895,19 @@ $('#welcomeHow').addEventListener('click', openHowTo);
 async function getShelfFromServer() {
   if (isSimple()) {
     if (S.games.length) { toast('Allow editing first (the lock at the top), then try again.', 6000); return; }
-    setMode('advanced');
+    if (!(await editForEmpty())) return;
   }
   try { await getFromServer({ askImport, banner, toast }); } catch (e) { toast(`Could not get the shelf from the server: ${e.message || 'unknown error'}`, 9000); }
 }
 $('#welcomePC').addEventListener('click', getShelfFromServer);
-$('#welcomeImport').addEventListener('click', () => {
-  if (isSimple()) setMode('advanced');                         // a shelf with nothing on it has nothing to protect, and an import needs editing on
+$('#welcomeImport').addEventListener('click', async () => {
+  if (!(await editForEmpty())) return;                         // a shelf with nothing on it has nothing to protect, and an import needs editing on
   $('#welcomeFile').click();
 });
-$('#welcomeFile').addEventListener('change', () => { const files = [...$('#welcomeFile').files]; $('#welcomeFile').value = ''; if (files.length) { if (isSimple()) setMode('advanced'); askImport(files); } });
+$('#welcomeFile').addEventListener('change', async () => { const files = [...$('#welcomeFile').files]; $('#welcomeFile').value = ''; if (files.length && await editForEmpty()) askImport(files); });
 $('#welcomeSample').addEventListener('click', async () => {
   const btn = $('#welcomeSample'), note = $('#welcomeNote');
-  if (isSimple()) setMode('advanced');                         // the sample is for trying the app out, which needs editing on
+  if (!(await editForEmpty())) return;                         // the sample is for trying the app out, which needs editing on
   for (const b of $$('#welcome button')) b.disabled = true;
   try {
     await library.loadSample((t) => { note.textContent = t; });
@@ -1185,6 +1187,7 @@ const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'],
  *  (1.53.4): drop the oldest when adding one. The full history is in CHANGELOG.md. */
 const UPDATES_MAX = 5;
 const UPDATES = [
+  ['1.60.0', '28/dec/2026', 'Edit lock: turning editing on now asks for 3 words, picked in any order from a grid of 25. You choose them the first time you turn editing on, and can change them in About. Needs the helper; every device uses the same words.'],
   ['1.59.1', '28/dec/2026', 'New Copy filter in More filters: show only your Genuine, Bootleg or Print & play games, or bootlegs and print & play together, in every view.'],
   ['1.59.0', '28/dec/2026', 'A small, faint rubber stamp over the first word of each game’s title shows whether your copy is Genuine, a Bootleg or Print & play. It is Genuine unless you change it while editing the game.'],
   ['1.58.4', '27/dec/2026', 'YouTube videos show their length on the thumbnail, like “12 min” or “1 hr 30 min”.'],
@@ -1345,6 +1348,10 @@ async function renderSettings(animate = false) {
       el('p', { style: 'margin-top:12px', text: simple ? 'The shelf is view only, so nothing can be changed by accident. Tap the lock at the top to allow editing.' : 'Tip: press and hold a game (or right-click it) for quick actions: open it, change its status, or mark it Cull.' }),
       el('div', { class: 'btns', style: 'margin-top:10px' }, updBtn),
       updNote),
+    lookupOn ? el('section', { class: 'sec' },                    // the edit lock (1.60.0)
+      el('h3', { text: 'Edit lock' }),
+      el('p', { text: lockSet ? 'Turning editing on needs your 3 words, on every device. Change them here; other devices will then need the new words.' : 'Editing has no lock yet. The first time you turn editing on, you choose 3 words that are then needed to edit.' }),
+      lockSet ? el('div', { class: 'btns', style: 'margin-top:10px' }, el('button', { class: 'btn ghost', type: 'button', text: 'Change my 3 words', onclick: async () => { $('#settings').close(); await editlock.changeWords(); } })) : null) : null,
     el('section', { class: 'sec credit' },
       el('h3', { text: 'Made by' }),
       el('div', { class: 'bgg-row', style: 'margin-bottom:10px' }, el('small', { class: 'quiet-note', text: 'Game information comes from BoardGameGeek.' })),
@@ -1362,7 +1369,7 @@ async function renderSettings(animate = false) {
   const tab = SETTINGS_TABS.some(([id]) => id === settingsTab) ? settingsTab : 'backup';
   paintSettingsTabs(tab);
   if (tab === 'backup') body.replaceChildren(...backupTab);
-  else if (tab === 'about') body.replaceChildren(...aboutTab);
+  else if (tab === 'about') body.replaceChildren(...aboutTab.filter(Boolean));
   else if (tab === 'channels') renderChannels(body, { helper: lookupOn, simple: isSimple() });
   else if (tab === 'updates') body.replaceChildren(el('section', { class: 'sec' }, el('h3', { text: 'Update' }),
     ...UPDATES.slice(0, UPDATES_MAX).map(([ver, date, text]) => el('div', { class: 'upd-item' }, el('p', { class: 'upd-head', text: `v${ver}\u00a0\u00a0${date}` }), el('p', { text })))));
@@ -1443,9 +1450,27 @@ function askEdit() {
       el('button', { class: 'btn ghost', type: 'button', text: 'Stay view only', onclick: () => dlg.close() }))));
   dlg.showModal();
 }
-$('#modeBtn').addEventListener('click', () => {
-  if (isSimple()) askEdit();
-  else { setMode('simple'); toast('View only. Nothing can be changed by accident.', 3500); }
+$('#modeBtn').addEventListener('click', async () => {
+  if (isSimple()) {
+    const ok = lookupOn ? await editlock.requestEdit() : null;      // the edit lock (1.60.0): 3 words, kept by the helper
+    if (ok === null) askEdit();                                       // no helper, so no lock: ask as before
+    else if (ok) { lockSet = true; setMode('advanced'); toast('Editing is on. Tap the lock at the top to lock it again.', 3500); }
+  } else {
+    setMode('simple');
+    editlock.lockEdit();
+    toast(lockSet ? 'Editing is locked. Your 3 words open it again.' : 'View only. Nothing can be changed by accident.', 3500);
+  }
+});
+/** The empty-shelf buttons (sample, restore, get from server) turn editing on by themselves; with a lock set they ask for the words. */
+async function editForEmpty() {
+  if (!isSimple()) return true;
+  if (lookupOn && lockSet) { const ok = await editlock.requestEdit(); if (!ok) return false; }      // false: closed; null: the helper went away
+  setMode('advanced');
+  return true;
+}
+window.addEventListener('shelf:locked', () => {                    // the helper turned down a change: this device has no good pass
+  if (!isSimple()) setMode('simple');
+  toast('Editing is locked. Tap the lock at the top and enter your 3 words, then try again.', 7000);
 });
 onMode(() => {
   paintMode();
@@ -1573,9 +1598,15 @@ async function boot() {
   applySolo();
   // Phones are view only by default (1.45.1): they never switch to editing by themselves, and phones that an empty
   // shelf switched before are put back to view only once. The empty-shelf buttons (sample, restore) still turn editing on.
+  // The edit lock (1.60.0): a device left in editing without a good pass goes back to view only, so the words (or, the
+  // first time, setting them) are asked when editing is turned on. An empty shelf with no lock has nothing to protect.
+  const lock = lookupOn ? await editlock.lockInfo() : null;
+  lockSet = !!lock?.set;
+  if (lock && !lock.valid && !isSimple()) setMode('simple');
+  else if (lock && !lock.set && !isSimple() && S.games.length) setMode('simple');
   if (fullscreen.isPhone()) {
     try { if (!localStorage.getItem('shelf.modeReset')) { localStorage.setItem('shelf.modeReset', '1'); setMode('simple'); } } catch { /* storage blocked */ }
-  } else if (!S.games.length && isSimple()) setMode('advanced');     // computers: an empty shelf starts in editing mode, there is nothing to protect yet
+  } else if (!S.games.length && isSimple() && !lockSet) setMode('advanced');     // computers: an empty shelf starts in editing mode, there is nothing to protect yet
 
   cf = new Coverflow({
     stage: $('#stage'), rail: $('#rail'),

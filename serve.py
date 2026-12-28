@@ -22,7 +22,7 @@ On an always-on home server (a small Linux box), run it as a service:
 which is --lan without opening a browser, and lets any device on the home network use Send to phone
 (on a PC, only the PC itself may send). tools/package_server.py builds a package with an install script.
 """
-import concurrent.futures, functools, http.server, ipaddress, json, os, re, socket, socketserver, sys, time, threading, urllib.parse, webbrowser
+import concurrent.futures, functools, hashlib, hmac, http.server, ipaddress, json, os, random, re, secrets, socket, socketserver, sys, time, threading, urllib.parse, webbrowser
 
 sys.dont_write_bytecode = True                           # no __pycache__ folder inside the app folder
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -321,6 +321,167 @@ def change_channels(req):
         return 200, {"channels": channel_rows()}
 
 
+# ---- edit lock (1.60.0): editing needs 3 words picked from a 5 x 5 grid ----------------------------------------------
+# <data>/lock.json keeps the 25 grid words, a salted PBKDF2 hash of the 3 chosen ones (order does not matter) and hashes
+# of the passes handed to unlocked devices. The words themselves are never stored. Delete lock.json to remove the lock.
+LOCK_PATH = os.path.join(DATA or os.path.join(os.path.dirname(ROOT), "data"), "lock.json")
+LOCK_ITER = 200_000
+LOCK_PASS_DAYS = 30
+LOCK_FREE_TRIES = 5                                     # wrong tries before a wait; each later wrong try doubles it
+_lock_lock = threading.Lock()
+_lock_fails = {"n": 0, "until": 0.0}
+
+
+def lock_words():
+    """The word list, by group: {group: [words]}."""
+    with open(os.path.join(ROOT, "words.json"), encoding="utf-8") as f:
+        return json.load(f)["categories"]
+
+
+def lock_fresh_grid():
+    """25 words, 5 from each group, shuffled."""
+    out = []
+    for words in lock_words().values():
+        out += random.SystemRandom().sample(words, 5)
+    random.SystemRandom().shuffle(out)
+    return out
+
+
+def _lock_read():
+    try:
+        with open(LOCK_PATH, encoding="utf-8") as f:
+            j = json.load(f)
+        return j if j.get("hash") and len(j.get("grid", [])) == 25 else None
+    except (OSError, ValueError):
+        return None
+
+
+def _lock_write(j):
+    os.makedirs(os.path.dirname(LOCK_PATH), exist_ok=True)
+    _write_atomic(LOCK_PATH, json.dumps(j, indent=1).encode("utf-8"))
+
+
+def _lock_key(words, salt):
+    key = "|".join(sorted(w.strip().lower() for w in words)).encode("utf-8")
+    return hashlib.pbkdf2_hmac("sha256", key, bytes.fromhex(salt), LOCK_ITER).hex()
+
+
+def _picked(req, key, grid):
+    words = req.get(key)
+    if not isinstance(words, list) or len(words) != 3:
+        return None
+    words = [str(w).strip().lower() for w in words]
+    low = {g.lower() for g in grid}
+    return words if len(set(words)) == 3 and all(w in low for w in words) else None
+
+
+def _pass_hash(token):
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _new_pass(j):
+    token = secrets.token_urlsafe(24)
+    now = time.time()
+    passes = {h: t for h, t in (j.get("passes") or {}).items() if t > now}
+    passes[_pass_hash(token)] = now + LOCK_PASS_DAYS * 86400
+    j["passes"] = dict(sorted(passes.items(), key=lambda kv: kv[1])[-40:])      # the 40 newest devices
+    return token
+
+
+def lock_pass_ok(token):
+    """No lock set, or `token` is a pass handed out by an unlock that has not run out."""
+    j = _lock_read()
+    if not j:
+        return True
+    return bool(token) and (j.get("passes") or {}).get(_pass_hash(token), 0) > time.time()
+
+
+def _wait_left():
+    return max(0, round(_lock_fails["until"] - time.time()))
+
+
+def _check(j, words):
+    """Compare in constant time; count wrong tries and make the caller wait after LOCK_FREE_TRIES of them."""
+    if hmac.compare_digest(_lock_key(words, j["salt"]), j["hash"]):
+        _lock_fails.update(n=0, until=0.0)
+        return True
+    _lock_fails["n"] += 1
+    extra = _lock_fails["n"] - LOCK_FREE_TRIES
+    if extra >= 0:
+        _lock_fails["until"] = time.time() + min(60 * (2 ** extra), 30 * 60)
+    return False
+
+
+def lock_state(token, fresh=False):
+    """fresh: also a new grid, for changing the words."""
+    j = _lock_read()
+    if not j:
+        return {"set": False, "grid": lock_fresh_grid()}
+    grid = list(j["grid"])
+    random.SystemRandom().shuffle(grid)                 # the same 25 words, in new places every time
+    out = {"set": True, "grid": grid, "valid": lock_pass_ok(token), "wait": _wait_left()}
+    if fresh:
+        out["fresh"] = lock_fresh_grid()
+    return out
+
+
+def change_lock(req, token):
+    """setup {words, grid} | unlock {words} | lock {} | change {old, words, grid}. Returns (code, body)."""
+    act = req.get("action")
+    with _lock_lock:
+        j = _lock_read()
+        if act == "lock":
+            if j and token:
+                j.get("passes", {}).pop(_pass_hash(token), None)
+                _lock_write(j)
+            return 200, {"ok": True}
+        if act == "setup":
+            if j:
+                return 409, {"error": "Editing already has a lock. Unlock it, or change the words in About."}
+            grid = req.get("grid")
+            known = {w.lower() for v in lock_words().values() for w in v}
+            if not isinstance(grid, list) or len(grid) != 25 or len({str(g).lower() for g in grid}) != 25 or not all(str(g).lower() in known for g in grid):
+                return 400, {"error": "That word grid is not right. Close this and try again."}
+            words = _picked(req, "words", grid)
+            if not words:
+                return 400, {"error": "Pick 3 different words from the grid."}
+            j = {"file_type": "hidden-shelf-lock", "schema_version": 1, "grid": [str(g) for g in grid], "salt": secrets.token_hex(16),
+                 "iterations": LOCK_ITER, "set_on": time.strftime("%Y-%m-%d"), "passes": {}}
+            j["hash"] = _lock_key(words, j["salt"])
+            token = _new_pass(j)
+            _lock_write(j)
+            return 200, {"ok": True, "pass": token}
+        if not j:
+            return 404, {"error": "Editing has no lock yet."}
+        wait = _wait_left()
+        if wait:
+            return 429, {"error": f"Too many tries. Wait {wait} seconds.", "wait": wait}
+        if act == "unlock":
+            words = _picked(req, "words", j["grid"])
+            if not words or not _check(j, words):
+                return 403, {"error": "Those are not the words.", "wait": _wait_left()}
+            token = _new_pass(j)
+            _lock_write(j)
+            return 200, {"ok": True, "pass": token}
+        if act == "change":
+            old = _picked(req, "old", j["grid"])
+            if not old or not _check(j, old):
+                return 403, {"error": "Those are not your current words.", "wait": _wait_left()}
+            grid = req.get("grid")
+            known = {w.lower() for v in lock_words().values() for w in v}
+            if not isinstance(grid, list) or len(grid) != 25 or len({str(g).lower() for g in grid}) != 25 or not all(str(g).lower() in known for g in grid):
+                return 400, {"error": "That word grid is not right. Close this and try again."}
+            words = _picked(req, "words", grid)
+            if not words:
+                return 400, {"error": "Pick 3 different words from the new grid."}
+            j.update(grid=[str(g) for g in grid], salt=secrets.token_hex(16), iterations=LOCK_ITER, set_on=time.strftime("%Y-%m-%d"), passes={})
+            j["hash"] = _lock_key(words, j["salt"])
+            token = _new_pass(j)                             # other devices have to unlock again with the new words
+            _lock_write(j)
+            return 200, {"ok": True, "pass": token}
+    return 400, {"error": "Nothing to do."}
+
+
 # "Send to phone": the PC's own page hands over a backup zip, a phone on the home network fetches it.
 # Kept in memory only, for HANDOFF_TTL seconds, and only the PC itself (127.0.0.1) may hand one over.
 HANDOFF_TTL = 30 * 60
@@ -343,6 +504,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._send(404, {"error": "unknown"})
         if not self._may_send():
             return self._send(403, {"error": "Only devices on the home network can change the shelf on the server."})
+        if not self._edit_ok():
+            return self._locked()
         size = int(self.headers.get("Content-Length") or 0)
         if size <= 0 or size > HANDOFF_MAX:
             return self._send(413, {"error": "Too big to save on the server."})
@@ -362,6 +525,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def _from_this_pc(self):
         return self.client_address[0] in ("127.0.0.1", "::1", "::ffff:127.0.0.1")
 
+    def _edit_ok(self):
+        """Editing is not locked, or this device unlocked it (1.60.0)."""
+        return lock_pass_ok(self.headers.get("X-Edit-Pass") or "")
+
+    def _locked(self):
+        return self._send(423, {"error": "Editing is locked. Unlock it with your 3 words, then try again.", "locked": True})
+
     def _may_send(self):
         """Who may hand over a shelf for Send to phone: the PC itself, or on a home server any device on the home network."""
         if self._from_this_pc():
@@ -378,6 +548,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if u.path == "/api/files" or u.path.startswith("/api/files/"):     # game files (1.57.0)
             if not self._may_send():
                 return self._send(403, {"error": "Only this PC, or a device on the home network when this is the home server, can change game files."})
+            if not self._edit_ok():
+                return self._locked()
             size = int(self.headers.get("Content-Length") or 0)
             if u.path == "/api/files":
                 if size <= 0:
@@ -397,6 +569,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if u.path == "/api/channels":            # add or remove a YouTube channel (1.56.0)
             if not self._may_send():
                 return self._send(403, {"error": "Only this PC, or a device on the home network when this is the home server, can change the channels."})
+            if not self._edit_ok():
+                return self._locked()
             size = int(self.headers.get("Content-Length") or 0)
             try:
                 req = json.loads(self.rfile.read(size) if 0 < size < 10_000 else b"{}")
@@ -404,6 +578,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             except (ValueError, AssertionError):
                 return self._send(400, {"error": "Nothing to change."})
             code, body = change_channels(req)
+            return self._send(code, body)
+        if u.path == "/api/lock":                # set up, unlock, lock or change the edit lock (1.60.0)
+            if not self._may_send():
+                return self._send(403, {"error": "Only this PC, or a device on the home network when this is the home server, can unlock editing."})
+            size = int(self.headers.get("Content-Length") or 0)
+            try:
+                req = json.loads(self.rfile.read(size) if 0 < size < 10_000 else b"{}")
+                assert isinstance(req, dict)
+            except (ValueError, AssertionError):
+                return self._send(400, {"error": "Nothing to do."})
+            code, body = change_lock(req, self.headers.get("X-Edit-Pass") or "")
             return self._send(code, body)
         if u.path != "/api/handoff":
             return self._send(404, {"error": "unknown"})
@@ -465,6 +650,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self._send(200, {"videos": out})
             if u.path == "/api/channels":           # the YouTube channels videos are picked from (1.56.0)
                 return self._send(200, {"channels": channel_rows(), "editable": self._may_send(), "changed": channels_path() != APP_CHANNELS})
+            if u.path == "/api/lock":               # is editing locked, the grid to show, and is this device's pass still good (1.60.0)
+                return self._send(200, lock_state(self.headers.get("X-Edit-Pass") or "", q.get("fresh") == "1"))
             if u.path == "/api/ping":
                 return self._send(200, {"lookup": True, "send": self._may_send(), "server": SERVER})
             if u.path == "/api/sync":                    # what the server holds, and the version of each part

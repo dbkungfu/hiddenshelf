@@ -1,9 +1,10 @@
 // "YouTube channels" tab in the menu (1.56.0): the channels whose videos are picked for a game. The list is kept by
 // the helper (serve.py), so this needs the helper; adding and removing also needs editing to be allowed.
 import { el, toast } from './util.js';
+import { editHeaders, noteResponse } from './editlock.js';
 
 const api = async (opts) => {
-  const r = await fetch('api/channels', { cache: 'no-store', ...opts });
+  const r = noteResponse(await fetch('api/channels', { cache: 'no-store', ...opts, headers: editHeaders(opts?.headers) }));   // the edit lock's pass (1.60.0)
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || `That did not work (${r.status}).`);
   return j;

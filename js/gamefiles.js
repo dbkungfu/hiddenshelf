@@ -1,6 +1,7 @@
 // "My files" on a game's How to play tab (1.57.0): rulebooks, player aids, variants and campaigns you upload.
 // The files are kept by the helper (serve.py) in its data folder, so every device sees the same ones.
 import { el, toast } from './util.js';
+import { editHeaders, noteResponse } from './editlock.js';
 
 export const FILE_CATS = [['rulebook', 'Rulebook'], ['aid', 'Player aid'], ['variant', 'Variant'], ['campaign', 'Campaign']];
 const CAT_LABEL = Object.fromEntries(FILE_CATS);
@@ -11,7 +12,7 @@ export const fileUrl = (f) => `api/files/${encodeURIComponent(f.id)}`;
 export const fmtSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(n >= 10485760 ? 0 : 1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 async function call(path, opts) {
-  const r = await fetch(`api/${path}`, { cache: 'no-store', ...opts });
+  const r = noteResponse(await fetch(`api/${path}`, { cache: 'no-store', ...opts, headers: editHeaders(opts?.headers) }));   // the edit lock's pass (1.60.0)
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || `That did not work (${r.status}).`);
   return j;

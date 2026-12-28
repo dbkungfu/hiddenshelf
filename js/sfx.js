@@ -129,6 +129,21 @@ const SOUNDS = {
     burst(hit, 0.06, { from: 1800, to: 900, q: 2.5, peak: 0.22, attack: 0.002 });
     [0.17, 0.29, 0.39].forEach((dt, i) => burst(hit + dt, 0.09, { from: 2400 - i * 300, to: 900, q: 0.9, peak: 0.12 - i * 0.025, attack: 0.01 }));
   },
+  // edit lock (1.60.0): a pin lifts in the brass lock (a small metal tick), and the lock springs open (two clicks and a clack)
+  tumbler(t) {
+    burst(t, 0.035, { from: 4200, to: 2600, q: 4, peak: 0.16, attack: 0.002 });
+    burst(t + 0.03, 0.03, { from: 2600, to: 1900, q: 4, peak: 0.07, attack: 0.002 });
+  },
+  unlock(t) {
+    burst(t, 0.04, { from: 3600, to: 2200, q: 3.5, peak: 0.18, attack: 0.002 });
+    burst(t + 0.09, 0.04, { from: 3000, to: 1800, q: 3.5, peak: 0.16, attack: 0.002 });
+    thud(t + 0.2, { peak: 0.35, from: 240, to: 90, dur: 0.14 });
+    burst(t + 0.2, 0.09, { from: 2000, to: 800, q: 1.6, peak: 0.2, attack: 0.003 });
+  },
+  denied(t) {
+    thud(t, { peak: 0.4, from: 130, to: 70, dur: 0.12 });
+    thud(t + 0.13, { peak: 0.3, from: 120, to: 65, dur: 0.12 });
+  },
   impact(t) {
     thud(t, { peak: 1, from: 92, to: 26, dur: 1.4 });
     burst(t, 1.0, { from: 2800, to: 110, type: 'lowpass', q: 0.6, peak: 0.34, attack: 0.004 });

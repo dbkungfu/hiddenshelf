@@ -14,6 +14,7 @@
 // The notes live in localStorage (shelf.sync.v1), so changes made while the server was unreachable go up later.
 import * as store from './store.js';
 import * as io from './io.js';
+import { editHeaders, noteResponse } from './editlock.js';
 
 const PARTS = ['library', 'covers', 'gallery', 'statuses', 'media'];        // apply order: games before their records
 const LIGHT = new Set(['statuses', 'media']);                              // pushed at once; the rest at the next start
@@ -50,8 +51,8 @@ export const enabled = () => on;
 export const lastResult = () => last;
 
 const api = async (path, opts = {}) => {
-  const r = await fetch(`api/${path}`, { cache: 'no-store', ...opts });
-  return r;
+  const r = await fetch(`api/${path}`, { cache: 'no-store', ...opts, headers: editHeaders(opts.headers) });   // the edit lock's pass (1.60.0)
+  return noteResponse(r);
 };
 
 /** Start syncing if the helper keeps a shelf. hooks: reloadNeeded() when games or images arrived, changed() after any pull, status(last). */

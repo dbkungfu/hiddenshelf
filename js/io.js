@@ -10,6 +10,7 @@ import { FILE_CATS, uploadFile } from './gamefiles.js';
 import { APP_VERSION, SCHEMA_VERSION } from './version.js';
 import { checkCompat, nowISO, debounce } from './util.js';
 import { assertEditable } from './mode.js';
+import { editHeaders, noteResponse } from './editlock.js';
 
 const STATUS_FILE = 'shelf-statuses.json';
 const MEDIA_FILE = 'shelf-media.json';
@@ -240,7 +241,7 @@ export async function applyImport(read, mode = 'merge', onProgress = () => {}, {
     try {
       const n = note ? ` ${note}` : '';
       if (data.file_type === 'youtube_channels') {                  // the YouTube channel list back to the helper (1.58.0)
-        const r = await fetch('api/channels', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ restore: data.channels || [] }) });
+        const r = noteResponse(await fetch('api/channels', { method: 'POST', headers: editHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ restore: data.channels || [] }) }));
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(r.status === 404 || r.status === 405 || r.status === 501 ? 'The YouTube channel list can only be restored where the helper runs (start.bat, run.bat or your home server).' : (j.error || `Could not restore the YouTube channels (${r.status}).`));
         report.push({ name, ok: true, message: `${j.added} YouTube channel${j.added === 1 ? '' : 's'} added back${j.added < (data.channels || []).length ? `, ${(data.channels || []).length - j.added} already on the list` : ''}. Channels on the list but not in the backup are kept.${n}` });
