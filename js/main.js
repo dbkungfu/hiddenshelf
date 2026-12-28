@@ -1196,6 +1196,7 @@ const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'],
  *  (1.53.4): drop the oldest when adding one. The full history is in CHANGELOG.md. */
 const UPDATES_MAX = 5;
 const UPDATES = [
+  ['1.64.3', '28/dec/2026', 'New look for the watched tick on the Trophy Shelf: a raised green tick, without the circle.'],
   ['1.64.2', '28/dec/2026', 'Adding a Trophy Shelf list to your favourites, or taking it off, now needs editing on too. In view only, your favourites still show their star.'],
   ['1.64.1', '28/dec/2026', 'On the Trophy Shelf, adding and removing videos or years and searching for new lists now show only while editing is allowed.'],
   ['1.64.0', '28/dec/2026', 'Trophy Shelf: add any YouTube video by its link (its year is worked out for you), or remove one with the X on it and put it back later. Export everything and Restore now include the Trophy Shelf: lists, favourites, watched ticks and removed videos.'],

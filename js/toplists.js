@@ -59,14 +59,14 @@ function markSeen(ps, on) {
   writeW(w); pushWatched();
 }
 let tickN = 0;
-/** A small raised coin with a tick. */
+/** A raised green tick, lit from the top left (1.64.3; a coin before that). */
 function tick(pop = false) {
   const s = el('span', { class: `tp-tick${pop ? ' pop' : ''}`, role: 'img', 'aria-label': 'Watched', title: 'Watched' }), k = `tpk${++tickN}`;
-  s.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="${k}r" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#d9ffe9"/><stop offset=".5" stop-color="#2fae74"/><stop offset="1" stop-color="#0c5a37"/></linearGradient>
-    <radialGradient id="${k}f" cx=".36" cy=".26" r=".9"><stop stop-color="#7cf0b4"/><stop offset=".45" stop-color="#27b073"/><stop offset="1" stop-color="#0e7347"/></radialGradient>
-    <linearGradient id="${k}t" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#d5efe1"/></linearGradient></defs>
-    <g stroke="none"><circle cx="24" cy="26.5" r="20" fill="#083f27"/><circle cx="24" cy="23" r="20" fill="url(#${k}r)"/><circle cx="24" cy="23" r="16.6" fill="url(#${k}f)"/><ellipse cx="20" cy="13.5" rx="10.5" ry="4.6" fill="#fff" opacity=".34"/></g>
-    <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="5.6"><path d="M15.5 25.6l6.2 6.2 11.4-13" stroke="#064a2c" opacity=".75"/><path d="M15.5 23.2l6.2 6.2 11.4-13" stroke="url(#${k}t)"/></g></svg>`;
+  s.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="${k}g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5ff0a8"/><stop offset="1" stop-color="#17b46d"/></linearGradient>
+    <filter id="${k}f" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="1.5" result="b"/><feSpecularLighting in="b" surfaceScale="4" specularConstant=".75" specularExponent="18" lighting-color="#fff" result="s"><feDistantLight azimuth="235" elevation="42"/></feSpecularLighting><feComposite in="s" in2="SourceAlpha" operator="in" result="s"/>
+    <feOffset in="SourceAlpha" dx="-1" dy="-1.4" result="o"/><feGaussianBlur in="o" stdDeviation="1" result="o"/><feComposite in="SourceAlpha" in2="o" operator="out" result="e"/><feFlood flood-color="#064a2c" flood-opacity=".85"/><feComposite in2="e" operator="in" result="e"/>
+    <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="e"/><feMergeNode in="s"/></feMerge></filter></defs>
+    <path d="M9 26.5L19.5 37 40 13" fill="none" stroke="url(#${k}g)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" filter="url(#${k}f)"/></svg>`;
   return s;
 }
 const popped = new Set();                                       // lists that were just finished: their tick lands with a bounce, once
