@@ -1730,19 +1730,19 @@ dialog.sheet#pick::backdrop { background: #050408; }
 .thumb-v .vlen { position: absolute; right: 6px; bottom: 6px; z-index: 2; padding: 2px 6px; border-radius: 4px; background: rgba(10, 8, 6, 0.82);
   color: #fff; font: 600 11.5px/1.3 var(--font-ui); letter-spacing: 0.01em; pointer-events: none; }
 
-/* Genuine / bootleg / print-and-play rubber stamp, small and faint, pressed over the title's first word (1.59.0) */
-.cs-anchor { position: relative; display: inline-block; }
-.copy-stamp { --cs-op: 0.52; position: absolute; z-index: 1; left: 0; top: 8%; translate: -55% -50%; width: 52px; height: 52px; rotate: -32deg; color: var(--ink);
-  opacity: var(--cs-op); pointer-events: auto; }
-.copy-stamp.faint { --cs-op: 0.28; }
-.copy-stamp .cs-paper { fill: none; }
+/* Genuine / bootleg / print-and-play rubber stamp, pressed over the cover's top-right corner, partly off it (1.60.1) */
+.copy-stamp { --cs-op: 0.82; position: absolute; z-index: 3; right: -18px; top: -16px; width: 70px; height: 70px; rotate: 18deg; color: var(--ink);
+  opacity: var(--cs-op); pointer-events: auto; overflow: visible; }
+.copy-stamp.faint { --cs-op: 0.66; }
+.copy-stamp .cs-paper { fill: rgba(250, 244, 228, 0.42); }
 .copy-stamp .cs-rim { font: 900 16px/1 var(--font-ui); letter-spacing: 0.06em; }
 .copy-stamp .cs-word { font: 900 33px/1 var(--font-ui); letter-spacing: 0.02em; }
 .copy-stamp .cs-star { font: 13px/1 var(--font-ui); }
-.detail.gone .copy-stamp, .d-hero:has(.d-cover.gone) .copy-stamp { filter: grayscale(1); --cs-op: 0.25; }
+.d-cover.gone .copy-stamp { filter: grayscale(1); --cs-op: 0.5; }
+.d-cover:has(.copy-stamp) { z-index: 2; }                         /* the stamp hangs over the cover's edge, above the column next to it */
 .copy-stamp.press { animation: copyPress 420ms cubic-bezier(.3, 1.4, .5, 1) both; }
-@keyframes copyPress { 0% { scale: 1.9; opacity: 0; } 55% { scale: 0.94; opacity: 0.9; } 100% { scale: 1; opacity: var(--cs-op); } }
-@media (max-width: 760px) { .copy-stamp { width: 34px; height: 34px; top: 0; translate: -22% -60%; } }
+@keyframes copyPress { 0% { scale: 1.9; opacity: 0; } 55% { scale: 0.94; opacity: 0.95; } 100% { scale: 1; opacity: var(--cs-op); } }
+@media (max-width: 760px) { .copy-stamp { width: 54px; height: 54px; right: -9px; top: -11px; } }
 
 /* ---- edit lock (1.60.0): pick 3 words from a 5 x 5 grid of wooden tiles under a brass lock ---------------------- */
 dialog.lk-dlg { padding: 0; border: 0; background: transparent; color: var(--chalk); max-width: none; max-height: none; overflow: visible; }

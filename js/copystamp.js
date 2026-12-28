@@ -6,6 +6,14 @@ export const COPY_KINDS = {
   pnp: { word: 'PRINT & PLAY', top: 'HOMEMADE BUILD', bottom: 'PRINTED AT HOME', ink: '#24489a', label: 'Print & play' },
 };
 
+// How worn the ink is (1.60.2): speck = small specks knocked out (alpha slope, offset), freq/patch = the size and amount
+// of bigger areas with no ink, on the rings, rim words and stars. 'medium' is used; window.__wear can try the others.
+const WEAR = {
+  light: { speck: '-5 4.4', freq: '0.03', patch: '-14 9.3' },
+  medium: { speck: '-5 4.4', freq: '0.03', patch: '-14 8.6' },
+  heavy: { speck: '-5.5 4.6', freq: '0.03', patch: '-14 8.0' },
+};
+
 const NS = 'http://www.w3.org/2000/svg';
 let n = 0;
 const mk = (tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text) e.textContent = text; return e; };
@@ -19,13 +27,27 @@ export function copyStamp(kind) {
   const defs = mk('defs');
   // worn ink: speckles knocked out of the print, and slightly rough edges
   const f = mk('filter', { id: `${id}w`, x: '-5%', y: '-5%', width: '110%', height: '110%' });
+  // patches: big soft-edged areas where the stamp did not press, like a real rubber stamp pushed down unevenly
+  const W = WEAR[(typeof window !== 'undefined' && window.__wear) || 'medium'];
   f.append(
     mk('feTurbulence', { type: 'fractalNoise', baseFrequency: '1.1', numOctaves: '3', seed: String(7 + n % 5), result: 'noise' }),
-    mk('feColorMatrix', { in: 'noise', type: 'matrix', values: '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -5 4.4', result: 'holes' }),
-    mk('feComposite', { in: 'SourceGraphic', in2: 'holes', operator: 'in', result: 'worn' }),
+    mk('feColorMatrix', { in: 'noise', type: 'matrix', values: `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${W.speck}`, result: 'holes' }),
+    mk('feTurbulence', { type: 'fractalNoise', baseFrequency: W.freq, numOctaves: '2', seed: String(11 + (n * 7) % 13), result: 'blot' }),
+    mk('feColorMatrix', { in: 'blot', type: 'matrix', values: `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${W.patch}`, result: 'patches' }),
+    mk('feComposite', { in: 'holes', in2: 'patches', operator: 'in', result: 'mask' }),
+    mk('feComposite', { in: 'SourceGraphic', in2: 'mask', operator: 'in', result: 'worn' }),
     mk('feTurbulence', { type: 'turbulence', baseFrequency: '0.04', numOctaves: '1', seed: '3', result: 'warp' }),
     mk('feDisplacementMap', { in: 'worn', in2: 'warp', scale: '1.2' }));
-  defs.append(f,
+  // the main word loses small specks and only a few small patches, so it always reads (1.60.2, 1.60.3)
+  const fw = mk('filter', { id: `${id}v`, x: '-5%', y: '-5%', width: '110%', height: '110%' });
+  fw.append(
+    mk('feTurbulence', { type: 'fractalNoise', baseFrequency: '1.1', numOctaves: '3', seed: String(5 + n % 7), result: 'noise' }),
+    mk('feColorMatrix', { in: 'noise', type: 'matrix', values: '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -5 4.6', result: 'holes' }),
+    mk('feTurbulence', { type: 'fractalNoise', baseFrequency: '0.16', numOctaves: '1', seed: String(17 + (n * 5) % 11), result: 'blot' }),   // a few tiny bare patches too (1.60.3, smaller in 1.60.4)
+    mk('feColorMatrix', { in: 'blot', type: 'matrix', values: '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -16 11.4', result: 'patches' }),
+    mk('feComposite', { in: 'holes', in2: 'patches', operator: 'in', result: 'mask' }),
+    mk('feComposite', { in: 'SourceGraphic', in2: 'mask', operator: 'in' }));
+  defs.append(f, fw,
     mk('path', { id: `${id}t`, d: 'M 32 100 A 68 68 0 0 1 168 100' }),          // top rim, left to right
     mk('path', { id: `${id}b`, d: 'M 26 100 A 74 74 0 0 0 174 100' }));        // bottom rim, left to right
   svg.append(defs);
@@ -42,7 +64,9 @@ export function copyStamp(kind) {
   for (const [x, y, s] of [[78, 70, 11], [100, 64, 15], [122, 70, 11], [78, 140, 11], [100, 146, 15], [122, 140, 11]]) g.append(mk('text', { x, y, class: 'cs-star', stroke: 'none', 'text-anchor': 'middle', style: `font-size:${s}px` }, '★'));
   g.append(mk('line', { x1: 22, y1: 79, x2: 178, y2: 79, 'stroke-width': 2 }), mk('line', { x1: 22, y1: 121, x2: 178, y2: 121, 'stroke-width': 2 }));
   const long = k.word.length > 8;
-  g.append(mk('text', { x: 100, y: long ? 110 : 114, class: 'cs-word', stroke: 'none', 'text-anchor': 'middle', textLength: long ? 168 : 160, lengthAdjust: 'spacingAndGlyphs', style: long ? 'font-size:27px' : '' }, k.word));
   svg.append(g);
+  const gw = mk('g', { filter: `url(#${id}v)`, fill: 'currentColor' });
+  gw.append(mk('text', { x: 100, y: long ? 110 : 114, class: 'cs-word', 'text-anchor': 'middle', textLength: long ? 168 : 160, lengthAdjust: 'spacingAndGlyphs', style: long ? 'font-size:27px' : '' }, k.word));
+  svg.append(gw);
   return svg;
 }

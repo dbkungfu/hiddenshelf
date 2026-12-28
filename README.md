@@ -94,6 +94,8 @@ There is no login: anyone on your home network can open it. Don't open its port 
 
 ## Update
 
+**28 December 2026 (v1.60.5):** The Genuine / Bootleg / Print & play stamp now sits on the top-right corner of a game's cover and looks hand-pressed, with patches of missing ink, while the word on it stays easy to read.
+
 **28 December 2026 (v1.60.0):** Editing now has a lock. The first time you turn editing on, you choose 3 words from a grid of 25 (animals, superheroes, fruits, Greek mythology and sports); after that, turning editing on asks for those 3 words, in any order. The helper checks them, so the lock works on every device, and you can change the words in **About**. Forgot them? Delete `lock.json` in the helper's data folder.
 
 **28 December 2026 (v1.59.0 to v1.59.1):** Each game's page now marks your copy with a small, faint rubber stamp on the corner of its title: **Genuine**, **Bootleg** or **Print & play**. Games are Genuine unless you change it with the **Copy** picker while editing the game. A new **Copy** choice in **More filters** shows only the games of one kind, in every view.

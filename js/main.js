@@ -1187,6 +1187,11 @@ const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'],
  *  (1.53.4): drop the oldest when adding one. The full history is in CHANGELOG.md. */
 const UPDATES_MAX = 5;
 const UPDATES = [
+  ['1.60.5', '28/dec/2026', 'The copy stamp on the cover is a little smaller.'],
+  ['1.60.4', '28/dec/2026', 'The gaps in the copy stamp’s word are now tiny, so Genuine, Bootleg and Print & play read clearly.'],
+  ['1.60.3', '28/dec/2026', 'The word on the copy stamp has a few small gaps in its ink too, still easy to read.'],
+  ['1.60.2', '28/dec/2026', 'The copy stamp now looks hand-pressed: patches of its ring and rim have no ink, while Genuine, Bootleg or Print & play stays readable.'],
+  ['1.60.1', '28/dec/2026', 'The Genuine / Bootleg / Print & play stamp moved to the top-right corner of the game’s cover, a little bigger and clearer.'],
   ['1.60.0', '28/dec/2026', 'Edit lock: turning editing on now asks for 3 words, picked in any order from a grid of 25. You choose them the first time you turn editing on, and can change them in About. Needs the helper; every device uses the same words.'],
   ['1.59.1', '28/dec/2026', 'New Copy filter in More filters: show only your Genuine, Bootleg or Print & play games, or bootlegs and print & play together, in every view.'],
   ['1.59.0', '28/dec/2026', 'A small, faint rubber stamp over the first word of each game’s title shows whether your copy is Genuine, a Bootleg or Print & play. It is Genuine unless you change it while editing the game.'],
