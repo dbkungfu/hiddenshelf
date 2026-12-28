@@ -621,14 +621,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if u.path == "/api/toplists":            # scan, find a year, hide or favourite a list (1.62.0)
             if not self._may_send():
                 return self._send(403, {"error": "Only this PC, or a device on the home network when this is the home server, can change the Trophy Shelf."})
-            if not self._edit_ok():
-                return self._locked()
+            free = self._edit_ok()
             size = int(self.headers.get("Content-Length") or 0)
             try:
-                req = json.loads(self.rfile.read(size) if 0 < size < 20_000_000 else b"{}")
+                req = json.loads(self.rfile.read(size) if 0 < size < (20_000_000 if free else 100_000) else b"{}")
                 assert isinstance(req, dict)
             except (ValueError, AssertionError):
                 return self._send(400, {"error": "Nothing to do."})
+            if not free and not (req.get("fav") and set(req) <= {"fav", "on"}):      # favourites need no unlocking (1.64.4)
+                return self._locked()
             code, body = change_tops(req)
             return self._send(code, body)
         if u.path == "/api/lock":                # set up, unlock, lock or change the edit lock (1.60.0)

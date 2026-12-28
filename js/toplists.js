@@ -250,7 +250,7 @@ function paint() {
     : D.items.filter((i) => inChannel(i) && inTopic(i, st.topic) && (across || inYear(i, y)) && (!st.unseen || !allSeen(i)));
   const cap = words.length ? 'Lists found' : st.topic === 'all' ? `Top lists of ${y}` : across ? LABEL.get(st.topic) : `${LABEL.get(st.topic)}, ${y}`;
   fill(list, pool.length ? shelf(words.length || across ? '' : String(y), cap, pool)
-    : el('p', { class: 'tp-note', text: words.length ? 'No list has that in its title.' : st.topic === 'fav' ? (st.unseen ? 'No favourites left to watch.' : `No favourites yet. ${isSimple() ? 'Allow editing (the lock at the top), then tap' : 'Tap'} the star on a list to keep it here.`) : `No lists here for ${y}${st.unseen ? ' that you have not watched' : ''}.` }),
+    : el('p', { class: 'tp-note', text: words.length ? 'No list has that in its title.' : st.topic === 'fav' ? (st.unseen ? 'No favourites left to watch.' : 'No favourites yet. Tap the star on a list to keep it here.') : `No lists here for ${y}${st.unseen ? ' that you have not watched' : ''}.` }),
     el('div', { class: 'tp-foot' },
       el('span', { text: D.scanned_at ? `Last searched ${since(new Date(D.scanned_at * 1000).toISOString())}` : '' }),
       el('button', { class: 'btn ghost sm', type: 'button', 'data-edit': '1', text: 'Search for new lists', onclick: () => start({ scan: true }) }),
@@ -361,12 +361,11 @@ function showRemoved() {
 }
 
 function star(it, cls = 'tp-star') {
-  // view only: a favourite still shows its star, but it is a mark, not a button (1.64.2)
-  if (isSimple()) return it.fav ? el('span', { class: `${cls} still`, role: 'img', 'aria-label': 'A favourite', title: 'A favourite' }, sprite('star')) : null;
+  // works in view only too (1.64.4): a favourite is a bookmark, it changes nothing about the lists
   const b = el('button', { class: cls, type: 'button', 'aria-pressed': String(!!it.fav), 'aria-label': `${it.fav ? 'Remove from' : 'Add to'} favourites: ${it.title}`, title: it.fav ? 'A favourite' : 'Add to favourites' }, sprite('star'));
   b.addEventListener('click', async () => {
     const on = !it.fav;
-    if (!(await change({ fav: idsOf(it), on }))) return;
+    try { await api({ fav: idsOf(it), on }); } catch (e) { toast(e.message); return; }
     it.fav = on; paint();
     document.querySelectorAll('.tp-play .tp-act-star').forEach((n) => { n.setAttribute('aria-pressed', String(on)); });
     toast(on ? 'Added to favourites' : 'Removed from favourites', 2000);

@@ -1859,7 +1859,7 @@ dialog.lk-dlg::backdrop { background: rgba(8, 6, 13, 0.72); backdrop-filter: blu
 .tp-gone { list-style: none; margin: 14px 0; padding: 0; } .tp-gone li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid rgba(243, 239, 231, 0.09); }
 .tp-gone img { flex: none; width: 88px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; } .tp-gone li > span { flex: 1; min-width: 0; font-size: 14px; } .tp-gone small { display: block; color: var(--smoke); } .tp-gone .btn { flex: none; }
 .tp-star .ic { width: 19px; height: 19px; } .tp-star:hover { background: rgba(15, 13, 22, 0.95); }
-.tp-star:is([aria-pressed='true'], .still) { color: var(--star); } .tp-star:is([aria-pressed='true'], .still) .ic { fill: currentColor; } .tp-star.still, .tp-acts .tp-star.still { cursor: default; pointer-events: none; }
+.tp-star[aria-pressed='true'] { color: var(--star); } .tp-star[aria-pressed='true'] .ic { fill: currentColor; }
 .tp-pager { display: flex; align-items: center; gap: 8px; margin-left: auto; } .tp-prev, .tp-next, .tp-last { white-space: nowrap; }
 .tp-nums { display: flex; align-items: center; gap: 4px; }
 .tp-num { min-width: 36px; height: 36px; padding: 0 8px; cursor: pointer; border: 0; border-radius: 999px; background: none; color: var(--smoke); font: 600 15px var(--font-ui); font-variant-numeric: tabular-nums; }
