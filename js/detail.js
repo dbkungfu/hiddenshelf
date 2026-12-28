@@ -113,7 +113,7 @@ function boxRow(g) {
  *  official solo mode: a fan variant in the game data, or your own Yes. */
 function paintTitle(g, full = currentFull) {
   $('#dTitle').textContent = g.title;
-  paintCopyStamp(g);                                              // the copy stamp, on the cover's top-right corner (1.60.1)
+  paintCopyStamp(g);                                              // the copy stamp, on the cover's bottom-left corner (1.61.2)
   const art = $('#dCoverArt');
   const prev = art.querySelector('.solo-ribbon');
   if (g.solo !== true) { prev?.remove(); return; }
@@ -132,7 +132,7 @@ function paintTitle(g, full = currentFull) {
     el('span', { class: 'sr-face' }, el('small', { text: fan ? 'Fan-made' : 'Official' }), el('b', { text: 'Solo' }), k === 'app' ? el('small', { class: 'sr-via', text: 'via app' }) : null), el('i', { class: 'sr-ring', 'aria-hidden': 'true' })));
 }
 
-/** Genuine, bootleg or print-and-play (1.59.0): a rubber stamp pressed over the cover's top-right corner (1.60.1),
+/** Genuine, bootleg or print-and-play (1.59.0): a rubber stamp pressed over the cover's bottom-left corner (1.61.2),
  *  a little fainter for genuine, the default. `press` plays the stamping. */
 function paintCopyStamp(g, press = false) {
   const art = $('#dCoverArt');
@@ -141,7 +141,28 @@ function paintCopyStamp(g, press = false) {
   const s = copyStamp(kind);
   if (kind === 'genuine') s.classList.add('faint');
   art.append(s);
+  artInset();
   if (press && !REDUCED.matches) { s.classList.add('press'); s.addEventListener('animationend', () => s.classList.remove('press'), { once: true }); }
+}
+
+/** The cover picture is fitted inside its box (object-fit: contain), so a tall box art leaves bare strips at the sides
+ *  and a wide one at the top and bottom. --art-x / --art-y give how far in the picture itself starts, so the stamp sits
+ *  on the picture and never on those strips (1.61.3). */
+let artWatch = null;
+function artInset() {
+  const img = $('#dCoverImg'), art = $('#dCoverArt');
+  if (!img || !art) return;
+  const fit = () => {
+    const w = img.clientWidth, h = img.clientHeight, nw = img.naturalWidth, nh = img.naturalHeight;
+    const k = nw && nh ? Math.min(w / nw, h / nh) : 1;
+    art.style.setProperty('--art-x', `${nw ? Math.max(0, (w - nw * k) / 2) : 0}px`);
+    art.style.setProperty('--art-y', `${nh ? Math.max(0, (h - nh * k) / 2) : 0}px`);
+  };
+  if (!artWatch) {
+    img.addEventListener('load', fit);
+    if (typeof ResizeObserver !== 'undefined') { artWatch = new ResizeObserver(fit); artWatch.observe(img); } else artWatch = true;
+  }
+  fit();
 }
 
 /** The picker for it, under Playable solo while editing. */

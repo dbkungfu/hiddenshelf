@@ -1187,6 +1187,12 @@ const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'],
  *  (1.53.4): drop the oldest when adding one. The full history is in CHANGELOG.md. */
 const UPDATES_MAX = 5;
 const UPDATES = [
+  ['1.61.5', '28/dec/2026', 'The copy stamp is a little smaller.'],
+  ['1.61.4', '28/dec/2026', 'The copy stamp is tilted a little more, like a stamp pressed by hand.'],
+  ['1.61.3', '28/dec/2026', 'The copy stamp now sits just inside the cover’s bottom-left corner instead of hanging over its edge.'],
+  ['1.61.2', '28/dec/2026', 'The copy stamp moved to the bottom-left corner of the cover, and Bootleg and Print & play are easier to read on dark box art.'],
+  ['1.61.1', '28/dec/2026', 'The gold Genuine stamp stands out better on bright covers: a thin dark outline and raised, embossed edges.'],
+  ['1.61.0', '28/dec/2026', 'Genuine games now get a shiny gold-foil stamp on the cover, with a glint of light sweeping across it now and then.'],
   ['1.60.5', '28/dec/2026', 'The copy stamp on the cover is a little smaller.'],
   ['1.60.4', '28/dec/2026', 'The gaps in the copy stamp’s word are now tiny, so Genuine, Bootleg and Print & play read clearly.'],
   ['1.60.3', '28/dec/2026', 'The word on the copy stamp has a few small gaps in its ink too, still easy to read.'],

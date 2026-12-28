@@ -1730,19 +1730,27 @@ dialog.sheet#pick::backdrop { background: #050408; }
 .thumb-v .vlen { position: absolute; right: 6px; bottom: 6px; z-index: 2; padding: 2px 6px; border-radius: 4px; background: rgba(10, 8, 6, 0.82);
   color: #fff; font: 600 11.5px/1.3 var(--font-ui); letter-spacing: 0.01em; pointer-events: none; }
 
-/* Genuine / bootleg / print-and-play rubber stamp, pressed over the cover's top-right corner, partly off it (1.60.1) */
-.copy-stamp { --cs-op: 0.82; position: absolute; z-index: 3; right: -18px; top: -16px; width: 70px; height: 70px; rotate: 18deg; color: var(--ink);
+/* Genuine / bootleg / print-and-play rubber stamp, pressed on the cover's bottom-left corner, inside the cover (1.61.3) */
+.copy-stamp { --cs-op: 0.82; position: absolute; z-index: 3; left: calc(var(--art-x, 0px) + 8px); bottom: calc(var(--art-y, 0px) + 8px); width: 62px; height: 62px; rotate: -24deg; color: var(--ink);
   opacity: var(--cs-op); pointer-events: auto; overflow: visible; }
 .copy-stamp.faint { --cs-op: 0.66; }
 .copy-stamp .cs-paper { fill: rgba(250, 244, 228, 0.42); }
+/* 1.61.2: bootleg and print & play get a thin cream halo around the ink and a faint paper disc, so they read on dark box art */
+.copy-stamp:not(.gold) { --cs-op: 0.92; filter: drop-shadow(0 0 1px rgba(255, 250, 235, 0.95)) drop-shadow(0 0 1.5px rgba(255, 250, 235, 0.7)); }
+.copy-stamp:not(.gold) .cs-paper { fill: rgba(250, 244, 228, 0.35); }
+
+/* gold foil for genuine (1.61.0); 1.61.1: a thin dark outline, then a light top edge and dark bottom edge so the foil looks
+   raised, and a soft shadow, on a light dark backing, so the gold stands out on bright covers */
+.copy-stamp.gold { --cs-op: 1; filter: drop-shadow(0 0 0.8px rgba(40, 22, 0, 0.95)) drop-shadow(-0.6px -0.6px 0 rgba(255, 250, 220, 0.9))
+  drop-shadow(1px 1.2px 0 rgba(60, 35, 0, 0.95)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5)); }
+.copy-stamp.gold .cs-paper { fill: rgba(28, 18, 6, 0.3); }
 .copy-stamp .cs-rim { font: 900 16px/1 var(--font-ui); letter-spacing: 0.06em; }
 .copy-stamp .cs-word { font: 900 33px/1 var(--font-ui); letter-spacing: 0.02em; }
 .copy-stamp .cs-star { font: 13px/1 var(--font-ui); }
 .d-cover.gone .copy-stamp { filter: grayscale(1); --cs-op: 0.5; }
-.d-cover:has(.copy-stamp) { z-index: 2; }                         /* the stamp hangs over the cover's edge, above the column next to it */
 .copy-stamp.press { animation: copyPress 420ms cubic-bezier(.3, 1.4, .5, 1) both; }
 @keyframes copyPress { 0% { scale: 1.9; opacity: 0; } 55% { scale: 0.94; opacity: 0.95; } 100% { scale: 1; opacity: var(--cs-op); } }
-@media (max-width: 760px) { .copy-stamp { width: 54px; height: 54px; right: -9px; top: -11px; } }
+@media (max-width: 760px) { .copy-stamp { width: 48px; height: 48px; left: calc(var(--art-x, 0px) + 6px); bottom: calc(var(--art-y, 0px) + 6px); } }
 
 /* ---- edit lock (1.60.0): pick 3 words from a 5 x 5 grid of wooden tiles under a brass lock ---------------------- */
 dialog.lk-dlg { padding: 0; border: 0; background: transparent; color: var(--chalk); max-width: none; max-height: none; overflow: visible; }

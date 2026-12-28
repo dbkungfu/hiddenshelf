@@ -68,5 +68,27 @@ export function copyStamp(kind) {
   const gw = mk('g', { filter: `url(#${id}v)`, fill: 'currentColor' });
   gw.append(mk('text', { x: 100, y: long ? 110 : 114, class: 'cs-word', 'text-anchor': 'middle', textLength: long ? 168 : 160, lengthAdjust: 'spacingAndGlyphs', style: long ? 'font-size:27px' : '' }, k.word));
   svg.append(gw);
+  if (kind === 'genuine') goldFoil(svg, defs, id, [g, gw]);
   return svg;
+}
+
+/** Genuine is pressed in shiny gold foil (1.61.0): a metallic gradient for the ink and, now and then, a glint sweeping
+ *  across it (still when reduced motion is asked for). */
+function goldFoil(svg, defs, id, groups) {
+  svg.classList.add('gold');
+  const grad = mk('linearGradient', { id: `${id}g`, x1: '0', y1: '0', x2: '1', y2: '1' });
+  for (const [o, c] of [[0, '#7a520e'], [0.22, '#e8bf5a'], [0.4, '#fff1b8'], [0.55, '#c9952e'], [0.75, '#f3d27a'], [1, '#8a5c12']]) grad.append(mk('stop', { offset: o, 'stop-color': c }));
+  const glint = mk('linearGradient', { id: `${id}s`, x1: '0', y1: '0', x2: '1', y2: '0.35', gradientUnits: 'objectBoundingBox' });
+  for (const [o, a] of [[0, 0], [0.42, 0], [0.5, 0.95], [0.58, 0], [1, 0]]) glint.append(mk('stop', { offset: o, 'stop-color': '#fffbe8', 'stop-opacity': a }));
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    glint.append(mk('animateTransform', { attributeName: 'gradientTransform', type: 'translate', values: '-1 0; -1 0; 1 0; 1 0', keyTimes: '0; 0.55; 0.85; 1', dur: '4.5s', repeatCount: 'indefinite' }));
+  } else glint.setAttribute('gradientTransform', 'translate(0.1 0)');
+  defs.append(grad, glint);
+  for (const g of groups) {
+    g.setAttribute('fill', `url(#${id}g)`); g.setAttribute('stroke', `url(#${id}g)`);
+    const shine = g.cloneNode(true);                         // the same worn shapes again, lit by the glint
+    shine.setAttribute('fill', `url(#${id}s)`); shine.setAttribute('stroke', `url(#${id}s)`);
+    shine.classList.add('cs-glint');
+    g.after(shine);
+  }
 }
