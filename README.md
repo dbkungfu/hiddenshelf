@@ -94,7 +94,7 @@ There is no login: anyone on your home network can open it. Don't open its port 
 
 ## Update
 
-**28 December 2026 (v1.62.0):** New **Trophy Shelf** page (the cup at the top, or T): top 10s, rankings and best-of lists from your YouTube channels, on a wooden shelf for each of the last 3 years, plus the most anticipated games. Filter by topic or channel, star your **favourites**, and use **Find year** to add an older year. It needs the helper.
+**28 December 2026 (v1.62.0 to v1.64.2):** New **Trophy Shelf** (the cup at the top, or T): top 10s, rankings, best-of and most anticipated lists from your YouTube channels, one year at a time. It sits beside the carousel, wall and spine shelf, with filters for year, topic, channel, favourites and not watched. Videos you finish get a green tick. With editing on, you can star favourites, search another year, add any YouTube video by its link (its year is worked out for you) and remove the ones you don't want. **Export everything** includes it all. It needs the helper.
 
 **28 December 2026 (v1.60.5 to v1.61.5):** The Genuine / Bootleg / Print & play stamp now sits on the bottom-left corner of a game's cover and looks hand-pressed, with patches of missing ink, while the word on it stays easy to read.
 
@@ -103,26 +103,6 @@ There is no login: anyone on your home network can open it. Don't open its port 
 **28 December 2026 (v1.60.0):** Editing now has a lock. The first time you turn editing on, you choose 3 words from a grid of 25 (animals, superheroes, fruits, Greek mythology and sports); after that, turning editing on asks for those 3 words, in any order. The helper checks them, so the lock works on every device, and you can change the words in **About**. Forgot them? Delete `lock.json` in the helper's data folder.
 
 **28 December 2026 (v1.59.0 to v1.59.1):** Each game's page now marks your copy with a small, faint rubber stamp on the corner of its title: **Genuine**, **Bootleg** or **Print & play**. Games are Genuine unless you change it with the **Copy** picker while editing the game. A new **Copy** choice in **More filters** shows only the games of one kind, in every view.
-
-**27 December 2026 (v1.58.1 to v1.58.2):** Solo games now fly a war banner on the cover of their game page, **Official solo** or **Fan-made solo** (with "via app" when the official solo needs the publisher's app), and it makes an entrance: just after the rating star lands, the banner knocks into place on the cover's corner and its cloth unrolls with a flap.
-
-**27 December 2026 (v1.57.4):** You can set **Playable solo** yourself on a game's page while editing, for example when you have a fan-made solo variant, or turn it off. Games you add are also marked Playable solo when BoardGameGeek lists them for 1 player.
-
-**26 December 2026 (v1.57.0):** New **My files** section on a game's How to play tab: upload rulebooks, player aids, variants and campaigns (PDF or images), sorted by category. They are kept in the helper's folder so every device sees them, and **Export everything** now includes them.
-
-**24 December 2026 (v1.56.0):** New **YouTube channels** tab in the menu: see the channels videos are picked from, and add or remove channels right in the app instead of editing `channels.json`. On a home server your changes are kept in the data folder, so updates don't undo them.
-
-**6 December 2026 (v1.53.0 to v1.53.2):** The **Similar** tab is rebuilt. *Plays like* now finds the closest games you own from their BoardGameGeek mechanisms (rare and game-defining ones count more), weight, players and length, and works for games you add later too. *Same feel* keeps the hand-picked matches. Each game shows its box cover and one short line; point at it for the details. A game added without BoardGameGeek details gets a button to fetch them.
-
-**6 December 2026 (v1.50.0 to v1.51.2):** A new **Apps** tab on every game page, between Videos and Photos. It lists digital versions, companion apps and fan-made versions of the game, grouped into *Play digitally* and *Companion*. Paste a link, or press **Find apps** (needs the helper) for suggestions from BoardGameGeek, Board Game Arena, Steam, the App Store and GitHub. A few sample games now come with app links too.
-
-**5 December 2026 (v1.49.8):** A YouTube video you paste into **Add video** now shows how old it is, like the videos found for you. Eleven more YouTube channels were added to `channels.json`: The Discriminating Gamer, Board Game Casual, The Cardboard Herald, Man vs Meeple, True Solo Studios, Gaming Rules!, How To Teach, Peaky Boardgamer, The Rules Girl, No Pun Included and Ricky Royal.
-
-**5 December 2026 (v1.49.5 to v1.49.7):** Display tweaks: bigger boxes and a smaller game title in the carousel, long game names on the side of the boxes made smaller so more of the name fits, and the Videos tab now comes before Photos on a game page. Solo Gaming Spotlight was added to the YouTube channels used for videos.
-
-**5 December 2026:** Hidden Shelf won't be using the official BoardGameGeek XML API. I applied for an API token and shared the app in the BGG forums, but sadly the forum post was removed by a BGG moderator with a request not to keep promoting it, so I'm leaving it there. The "Powered by BGG" logo, which the API terms asked for, has been removed.
-
-Nothing else changes: you can still add a game by pasting its BoardGameGeek link, or import your collection from the CSV you download from BGG. Hidden Shelf stays a free personal project, shared here for anyone who finds it useful. I'll keep adding features whenever a eureka moment strikes :)
 
 ## Free to use, not to sell
 
