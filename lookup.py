@@ -7,7 +7,7 @@ could change; the app copes with any failure by falling back to the manual form.
 Why this is a server-side helper: BoardGameGeek and YouTube do not allow a web page to read their
 answers directly (no CORS), so the page asks this local server and the server asks them.
 """
-import html, json, re, time, urllib.error, urllib.parse, urllib.request
+import concurrent.futures, html, json, re, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request
 
 # An honest, simple identifier. (A fake full browser string is rejected by BoardGameGeek's protection.)
 UA = "Mozilla/5.0 HiddenShelf/1.0 (personal collection app)"
@@ -16,7 +16,7 @@ IMAGE_HOSTS = {"cf.geekdo-images.com"}
 _cache = {}
 
 
-def _get(url, headers=None, binary=False, ttl=600):
+def _get(url, headers=None, binary=False, ttl=600, keep=True):
     hit = _cache.get(url)
     if hit and time.time() - hit[0] < ttl:
         return hit[1]
@@ -25,7 +25,7 @@ def _get(url, headers=None, binary=False, ttl=600):
         data = r.read() if binary else r.read().decode("utf-8", "replace")
         ctype = r.headers.get("Content-Type", "")
     out = (data, ctype) if binary else data
-    if not binary:
+    if keep and not binary:
         _cache[url] = (time.time(), out)
     return out
 
@@ -119,9 +119,23 @@ def fetch_image(url):
 def _yt_search(q):
     url = "https://www.youtube.com/results?" + urllib.parse.urlencode({"search_query": q})
     h = _get(url, {"Accept-Language": "en-US,en;q=0.9", "Cookie": "CONSENT=YES+1"})
+    return _yt_videos(h) or []
+
+
+def _yt_channel(handle, q):
+    """YouTube's own search inside one channel (1.67.0). Not kept in memory: a game reads one such page per channel."""
+    url = "https://www.youtube.com/" + urllib.parse.quote(handle, safe="@") + "/search?" + urllib.parse.urlencode({"query": q})
+    vids = _yt_videos(_get(url, {"Accept-Language": "en-US,en;q=0.9", "Cookie": "CONSENT=YES+1"}, keep=False))
+    if vids is None:
+        raise ValueError("no answer")
+    return vids
+
+
+def _yt_videos(h):
+    """The videos on a YouTube search page, or None if it is not such a page."""
     m = re.search(r"var ytInitialData = (\{.*?\});</script>", h, re.S)
     if not m:
-        return []
+        return None
     out = []
 
     def walk(o):
@@ -190,13 +204,47 @@ def _secs(t):
     return s if parts else 0
 
 
-_words = lambda s: re.findall(r"[a-z0-9]+", s.lower())
+_words = lambda s: re.findall(r"[a-z0-9]+", unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower())
+
+# After a short game name in a title, these words (or a sign, or the end) mean the video is about that game; another word
+# usually makes it a different one: "Nemesis Lockdown" is not "Nemesis" (1.67.0).
+_AFTER = set("""review reviews reviewed board game games boardgame boardgames how preview previews playthrough runthrough run play playing played plays
+    gameplay final first quick initial thoughts impressions impression overview tutorial rules rule teach explained unboxing unboxed solo solitaire live
+    prototype kickstarter gamefound the a an is are was in on by with w vs versus and or for from at to of my our your we i it this that why what when
+    should does do did can will would worth best worst top good great bad vol part episode ep session round walkthrough strategy tips setup set
+    learn learning video full complete two one three four player players 1 2 3 4 5 6 10 100 revisited retrospective discussion ranked comparison
+    demo digital app shorts updated second tabletop card dice about after before let lets not any really still just so even""".split())
+FIND_AT_ONCE, FIND_SECONDS, PER_CHANNEL = 6, 60, 3
+_finding, _finding_lock = {}, threading.Lock()
 
 
-def find_videos(name, preferred=()):
+def finding(name):
+    """How far a video search is: {done, total} channels, for the app to show."""
+    with _finding_lock:
+        return dict(_finding.get(name) or {})
+
+
+def _about(title, name):
+    """Is a video with this title about this game, and not one whose name only starts the same?"""
+    full, words = _words(name), _words(title)
+    n = len(full)
+    if n > 2 or not n:
+        return True                                          # a long name is clear enough
+    at = [i for i in range(len(words) - n + 1) if words[i:i + n] == full]
+    if not at:
+        return n > 1                                         # both words are there, apart
+    plain = unicodedata.normalize("NFKD", title).encode("ascii", "replace").decode().lower()
+    rests = [plain[m.end():] for m in re.finditer(r"(?<![a-z0-9])" + r"[^a-z0-9]+".join(map(re.escape, full)) + r"(?![a-z0-9])", plain)]
+    # a colon or a space goes on with the name; any other sign ends it
+    return any(not (m := re.match(r"[\s:]*([a-z0-9]+)", r)) or m.group(1) in _AFTER for r in rests) or not rests
+
+
+def find_videos(name, preferred=(), deep=True):
     """Return { howto: [...], review: [...] }, best first. Ranking is plain rules:
     the game's name must be in the title; your preferred channels score high; titles that say
-    how to play / rules / tutorial (or review) score for their kind; very short or very long loses."""
+    how to play / rules / tutorial (or review) score for their kind; very short or very long loses.
+    deep (1.67.0): YouTube's first page is mostly other channels, so each preferred channel it has nothing from is
+    then searched by itself. `skipped` counts the channels that gave no answer."""
     pref = {p.lower() for p in preferred}
     full = _words(name)
     key = [w for w in full if w not in ("the", "a", "an", "of", "and")][:3]   # title words a video must contain
@@ -251,7 +299,57 @@ def find_videos(name, preferred=()):
         # Only preferred channels (1.46.8, the owner's choice). How many are added is decided by the app, which knows
         # what the game already has: up to 30 per game (VIDEO_LIMIT in media.js), plus any from a channel the game has nothing from yet.
         res[kind] = [dict(v, kind=kind) for _, v in ranked if is_pref(v)]
-    return res
+    if not deep:
+        return res
+
+    known = {v["handle"] for vids in res.values() for v in vids} | {v["channel"].lower() for vids in res.values() for v in vids}
+    left = [h for h in dict.fromkeys(preferred) if h.startswith("@") and h.lower() not in known]
+    seen = {v["id"] for vids in res.values() for v in vids}
+    lost, stop, until = [], threading.Event(), time.time() + FIND_SECONDS
+
+    def one(handle):
+        found = None
+        if not stop.is_set() and time.time() < until:
+            for again in (True, False):                      # one slow answer is no reason to miss a channel
+                try:
+                    found = _yt_channel(handle, name)
+                    break
+                except urllib.error.HTTPError as e:
+                    if e.code == 429:                        # YouTube asks us to slow down: leave the rest for next time
+                        stop.set()
+                    break
+                except Exception:
+                    if not again or time.time() > until:
+                        break
+        with _finding_lock:
+            if name in _finding:
+                _finding[name]["done"] += 1
+        if found is None:
+            lost.append(handle)
+            return []
+        best = []
+        for v in found:
+            v = dict(v, handle=v["handle"] or handle.lower(), channel=v["channel"] or handle)
+            pts = {k: score(v, k) + (0 if is_pref(v) else 4) for k in ("howto", "review")}
+            kind = "howto" if pts["howto"] > pts["review"] else "review"
+            if pts[kind] > 0 and _about(v["title"], name):
+                best.append((pts[kind], dict(v, kind=kind)))
+        best.sort(key=lambda x: -x[0])
+        return best[:PER_CHANNEL]
+
+    with _finding_lock:
+        _finding[name] = {"done": 0, "total": len(left)}
+    try:
+        with concurrent.futures.ThreadPoolExecutor(FIND_AT_ONCE) as pool:
+            more = [x for part in pool.map(one, left) for x in part]
+    finally:
+        with _finding_lock:
+            _finding.pop(name, None)
+    for _, v in sorted(more, key=lambda x: -x[0]):
+        if v["id"] not in seen:
+            seen.add(v["id"])
+            res[v["kind"]].append(v)
+    return {**res, "skipped": len(lost)}
 
 
 if __name__ == "__main__":                    # quick manual check:  python lookup.py 224517

@@ -763,13 +763,22 @@ function asPicker(onPick) {
   return { node, get: () => val };
 }
 
+/** Videos for a game from your channels (1.67.0): YouTube's search, then each channel it had nothing from. onStep(done, total) while it runs.
+ *  quick: only YouTube's search, for adding many games at once. */
+async function findVideos(name, { quick = false, onStep = null } = {}) {
+  const path = `videos?q=${encodeURIComponent(name)}`;
+  const timer = !quick && onStep ? setInterval(async () => {
+    try { const s = await (await apiGet(`${path}&status=1`)).json(); if (s.total) onStep(s.done, s.total); } catch { /* only the counter */ }
+  }, 1000) : 0;
+  try { return await (await apiGet(quick ? `${path}&quick=1` : path)).json(); } finally { clearInterval(timer); }
+}
 /** The box cover, a photo and how-to videos for a game from the lookup `d`. Returns what was found. */
-async function fetchExtras(id, d) {
+async function fetchExtras(id, d, how = {}) {
   const got = [];
   const jobs = [
     d.cover ? asFile(d.cover, 'cover.jpg').then((f) => media.setCover(id, f)).then(() => got.push('box cover')) : null,
     d.photo?.url ? asFile(d.photo.url, 'bgg-photo.jpg').then((f) => media.addPhotos(id, [f])).then((r) => { if (r.added.length) got.push('a photo'); }) : null,
-    apiGet(`videos?q=${encodeURIComponent(d.name)}`).then((r) => r.json()).then(async (v) => {
+    findVideos(d.name, how).then(async (v) => {
       let n = 0;
       await media.noteVideoSecs(id, Object.fromEntries([...(v.howto || []), ...(v.review || [])].filter((x) => x.secs).map((x) => [x.id, x.secs])));   // lengths (1.58.4)
       for (const x of media.pickNewVideos(id, [], [...(v.howto || []), ...(v.review || [])])) {   // up to VIDEO_LIMIT (30), plus new channels
@@ -808,7 +817,7 @@ function addFromCollection(coll) {
         try {
           const d = await (await apiGet(`game?id=${g.bgg}`)).json();
           await status.setInfo(id, detailsOf(d));
-          await fetchExtras(id, d);
+          await fetchExtras(id, d, { quick: true });
           done++;
         } catch (e) { console.warn(g.title, e); }
         await new Promise((r) => setTimeout(r, 400));
@@ -829,7 +838,7 @@ async function addFromBgg(bggId, note, setMsg, as) {
   };
   const id = await saveNewGame({ title: d.name, bgg: d.id, note, info }, as);
   setMsg('Getting the box cover, a photo and videos…');
-  const got = ['details', ...(await fetchExtras(id, d))];
+  const got = ['details', ...(await fetchExtras(id, d, { onStep: (n, of) => setMsg(`Looking for videos in your channels: ${n} of ${of}…`) }))];
   finishAdd(id, `Added ${d.name} with ${got.join(', ').replace(/, ([^,]*)$/, ' and $1')}`, as);
 }
 
@@ -1001,7 +1010,7 @@ const detailDeps = {
   onClosed() { if (S.dirty) applyFilter(); },
   onRemoved() { detail.closeDetail({}); },
   lookupOn: () => lookupOn,                                        // is the helper (BGG and YouTube lookup) running
-  findVideos: async (name) => (await apiGet(`videos?q=${encodeURIComponent(name)}`)).json(),
+  findVideos: (name, onStep) => findVideos(name, { onStep }),
   // Similar tab (1.53.2): fetch BGG details (mechanisms, weight...) for a game added without them, such as from a collection CSV
   getDetails: async (id) => {
     const g = S.byId.get(id);
@@ -1009,7 +1018,7 @@ const detailDeps = {
     if (!bgg) throw new Error('This game has no BoardGameGeek link.');
     const d = await (await apiGet(`game?id=${bgg}`)).json();
     await status.setInfo(id, detailsOf(d));
-    await fetchExtras(id, d);
+    await fetchExtras(id, d, { quick: true });
   },
   findApps: async (title, bgg) => (await apiGet(`apps?q=${encodeURIComponent(title)}&bgg=${encodeURIComponent((bgg && typeof bgg === 'object' ? bgg.id : bgg) || '')}`)).json(),   // game data keeps bgg as { id, url }   // 1.50.0
   videoDate: async (id) => ((await (await apiGet(`videodate?id=${encodeURIComponent(id)}`)).json()).published || ''),   // 1.49.8
@@ -1196,6 +1205,7 @@ const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'],
  *  (1.53.4): drop the oldest when adding one. The full history is in CHANGELOG.md. */
 const UPDATES_MAX = 5;
 const UPDATES = [
+  ['1.67.0', '29/dec/2026', 'Finding videos for a game now also looks inside each of your YouTube channels, so older videos are no longer missed. It takes a little longer and shows how far it is.'],
   ['1.66.1', '29/dec/2026', 'The Trophy Shelf video window closes by itself when the video ends.'],
   ['1.66.0', '29/dec/2026', 'Trophy Shelf History also shows videos you have not finished, with how much is left. Open one and it continues where you stopped.'],
   ['1.65.2', '29/dec/2026', 'On the Trophy Shelf, the video window now fills the whole screen.'],

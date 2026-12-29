@@ -538,7 +538,7 @@ function renderVideos(g) {
   if (again) again.onclick = async () => {
     again.disabled = true; again.textContent = 'Searching YouTube…'; msg.textContent = '';
     try {
-      const r = await deps.findVideos(g.title);
+      const r = await deps.findVideos(g.title, (done, of) => { again.textContent = `Searching your channels: ${done} of ${of}`; });
       // what the game shows now (built in, not hidden; and yours), then up to VIDEO_LIMIT (30) in all, plus channels it has nothing from yet
       const existing = [...(currentFull.videos || []).filter((v) => !media.isHidden(g.id, `v:${ytId(v.url) || v.url}`)).map((v) => ({ id: ytId(v.url), channel: v.channel })),
         ...media.videos(g.id).map((v) => ({ id: v.id, channel: v.channel }))];
@@ -549,7 +549,8 @@ function renderVideos(g) {
       for (const x of media.pickNewVideos(g.id, existing, found)) {
         try { await media.addVideo(g.id, `https://www.youtube.com/watch?v=${x.id}`, { title: x.title, channel: x.channel, published: x.published_at }); n++; } catch { /* already there */ }
       }
-      toast(n ? `Added ${n} video${n > 1 ? 's' : ''}` : `No new videos to add: they are already here, the game has ${media.VIDEO_LIMIT} or more and the rest come from channels it already has, or your channels have not covered it.`, 5000);
+      const lost = r.skipped ? ` ${r.skipped} of your channels gave no answer; try again later for ${r.skipped > 1 ? 'those' : 'that one'}.` : '';
+      toast((n ? `Added ${n} video${n > 1 ? 's' : ''}.` : `No new videos to add: they are already here, the game has ${media.VIDEO_LIMIT} or more and the rest come from channels it already has, or your channels have not covered it.`) + lost, lost ? 8000 : 5000);
     } catch (err) { msg.textContent = `Could not search YouTube: ${err.message || 'unknown error'}`; }
     finally { again.disabled = false; again.textContent = 'Find videos again'; }
   };
