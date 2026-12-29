@@ -1196,6 +1196,7 @@ const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'],
  *  (1.53.4): drop the oldest when adding one. The full history is in CHANGELOG.md. */
 const UPDATES_MAX = 5;
 const UPDATES = [
+  ['1.66.0', '29/dec/2026', 'Trophy Shelf History also shows videos you have not finished, with how much is left. Open one and it continues where you stopped.'],
   ['1.65.2', '29/dec/2026', 'On the Trophy Shelf, the video window now fills the whole screen.'],
   ['1.65.1', '29/dec/2026', 'Watched ticks and History now reach all your devices in view only too.'],
   ['1.65.0', '29/dec/2026', 'New History filter on the Trophy Shelf: the last 10 videos you watched, newest first.'],

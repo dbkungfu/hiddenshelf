@@ -1845,6 +1845,7 @@ dialog.lk-dlg::backdrop { background: rgba(8, 6, 13, 0.72); backdrop-filter: blu
 .tp-len { right: 7px; background: rgba(15, 13, 22, 0.84); color: var(--chalk); }
 .tp-parts { left: 7px; background: var(--chalk); color: var(--ink); }
 .tp-new { left: 7px; bottom: auto; top: 7px; background: var(--glow1); color: #15121d; }
+.tp-far { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: rgba(10, 8, 16, 0.65); } .tp-far b { display: block; height: 100%; background: var(--glow1); } .tp-th:has(.tp-far) .tp-len { bottom: 12px; }
 .tp-tick { position: absolute; top: 7px; left: 8px; z-index: 1; width: 40px; height: 40px; line-height: 0; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6)) drop-shadow(0 5px 9px rgba(0, 0, 0, 0.45)); }   /* watched: a raised tick (1.64.3) */
 .tp-tick svg { width: 100%; height: 100%; overflow: visible; }
 .tp-tick.pop { animation: tpTick 620ms cubic-bezier(.3, 1.5, .5, 1) both; }

@@ -17,7 +17,7 @@ const MORE = [['type', 'By game type'], ['small', 'Small, quick or budget'], ['t
 const perPage = () => (innerWidth >= 1200 ? (innerHeight >= 1000 ? 15 : 10) : 12);
 const PLAYER = 'https://www.youtube-nocookie.com';
 const VANISH_MS = 1000;                                          // as long as a game page takes to be wiped away
-const SEEN = 'shelf.topsSeen', WATCHED = 'shelf.topsWatched', YEAR = 'shelf.topsYear';
+const SEEN = 'shelf.topsSeen', WATCHED = 'shelf.topsWatched', PROGRESS = 'shelf.topsProgress', YEAR = 'shelf.topsYear';
 
 let deps = null, D = null, lastSeen = 0, timer = 0;
 const st = { topic: 'all', channel: '', year: 0, unseen: false, q: '', page: 1 };
@@ -41,10 +41,30 @@ const LEFT = 20;
 export const waitingTicks = () => readW();                      // for Export everything
 const readW = () => { try { return JSON.parse(localStorage.getItem(WATCHED)) || {}; } catch { return {}; } };       // {id: when it was watched (1 before 1.65.0), 0 not watched}, only what the helper does not know yet
 const writeW = (w) => { try { if (Object.keys(w).length) localStorage.setItem(WATCHED, JSON.stringify(w)); else localStorage.removeItem(WATCHED); } catch { /* storage blocked */ } };
+// Started, not finished (1.66.0): {id: [seconds in, when]}, kept here until the helper has it, like the ticks.
+const START = 10;                                               // a video counts as started after this many seconds
+export const waitingProgress = () => readP();
+const readP = () => { try { return JSON.parse(localStorage.getItem(PROGRESS)) || {}; } catch { return {}; } };
+const writeP = (w) => { try { if (Object.keys(w).length) localStorage.setItem(PROGRESS, JSON.stringify(w)); else localStorage.removeItem(PROGRESS); } catch { /* storage blocked */ } };
+function markPos(p, pos) {
+  p.pos = Math.floor(pos); p.at = Math.floor(Date.now() / 1000);
+  writeP({ ...readP(), [p.id]: [p.pos, p.at] });
+}
+async function pushProgress() {
+  const w = readP();
+  if (!Object.keys(w).length) return;
+  try { await api({ progress: w }); } catch { return; }
+  const now = readP();
+  for (const i of Object.keys(w)) if (now[i]?.[1] === w[i][1]) delete now[i];
+  writeP(now);
+}
 const partsOf = (it) => it.parts || [it];
 const seenN = (it) => partsOf(it).filter((p) => p.seen).length;
 const allSeen = (it) => seenN(it) === partsOf(it).length;
-function applyLocal() { const w = readW(); for (const it of D.items) for (const p of partsOf(it)) if (p.id in w) { p.seen = !!w[p.id]; p.at = w[p.id] > 1e9 ? w[p.id] : p.at || 5e8; } }
+function applyLocal() { const w = readW(); for (const it of D.items) for (const p of partsOf(it)) if (p.id in w) { p.seen = !!w[p.id]; p.at = w[p.id] > 1e9 ? w[p.id] : p.at || 5e8; }
+  const g = readP();
+  for (const it of D.items) for (const p of partsOf(it)) if (!p.seen && g[p.id] && g[p.id][1] >= (p.at || 0)) [p.pos, p.at] = g[p.id];
+}
 async function pushWatched() {
   const w = readW(), ids = Object.keys(w).slice(0, 300);
   if (!ids.length) return;
@@ -55,12 +75,15 @@ async function pushWatched() {
 }
 function markSeen(ps, on) {
   const w = readW(), now = Math.floor(Date.now() / 1000);
-  for (const p of ps) { p.seen = on; p.at = now; w[p.id] = on ? now : 0; }
+  for (const p of ps) { p.seen = on; p.at = now; p.pos = 0; w[p.id] = on ? now : 0; }
+  const g = readP();
+  for (const p of ps) delete g[p.id];
+  writeP(g);
   writeW(w); pushWatched();
 }
-/** History (1.65.0): the videos watched last, newest first. Each part of a series counts by itself. */
+/** History (1.65.0): the videos watched last, newest first, finished or not. Each part of a series counts by itself. */
 const HISTORY = 10;
-const history = () => D.items.filter(inChannel).flatMap((it) => partsOf(it).filter((p) => p.seen).map((p) => ({ it, p }))).sort((a, b) => b.p.at - a.p.at).slice(0, HISTORY);
+const history = () => D.items.filter(inChannel).flatMap((it) => partsOf(it).filter((p) => p.seen || p.pos).map((p) => ({ it, p }))).sort((a, b) => b.p.at - a.p.at).slice(0, HISTORY);
 let tickN = 0;
 /** A raised green tick, lit from the top left (1.64.3; a coin before that). */
 function tick(pop = false) {
@@ -128,7 +151,7 @@ async function load() {
   applyLocal();
   paint();
   job(D.job);
-  pushWatched();
+  pushWatched(); pushProgress();
 }
 
 // ---- the search running on the helper ----
@@ -201,7 +224,7 @@ const yearNow = () => { const ys = years(); return ys.includes(st.year) ? st.yea
 const searched = (y) => D.extra_years.includes(y) || y > new Date().getUTCFullYear() - 3;
 /** Lists looking ahead to next year belong to the newest year. */
 const inYear = (it, y) => it.year === y || (it.year > D.years[0] && y === D.years[0]);
-const inTopic = (it, t) => (t === 'all' ? !it.topics.includes('monthly') && !it.topics.includes('anticipated') : t === 'fav' ? it.fav : t === 'hist' ? seenN(it) > 0 : t === 'new' ? isNew(it) : it.topics.includes(t));
+const inTopic = (it, t) => (t === 'all' ? !it.topics.includes('monthly') && !it.topics.includes('anticipated') : t === 'fav' ? it.fav : t === 'hist' ? partsOf(it).some((p) => p.seen || p.pos) : t === 'new' ? isNew(it) : it.topics.includes(t));
 const inChannel = (it) => !st.channel || it.handle === st.channel;
 
 const LABEL = new Map([['all', 'All'], ['fav', 'Favourites'], ['new', 'New'], ['hist', 'History'], ...TOPICS, ...MORE]);
@@ -258,7 +281,7 @@ function paint() {
     el('div', { class: 'tp-top', id: 'tpTop', tabindex: '-1' }, el('h2', { text: 'History' }), el('span', { class: 'tp-count', text: hist.length === 1 ? 'the last video you watched' : `the last ${hist.length} videos you watched` })),
     el('div', { class: 'tp-row' }, hist.map(({ it, p }) => card(it, p))))
     : pool.length && !hist ? shelf(words.length || across ? '' : String(y), cap, pool)
-    : el('p', { class: 'tp-note', text: words.length ? 'No list has that in its title.' : hist ? 'Nothing watched yet. Videos you finish are listed here.' : st.topic === 'fav' ? (st.unseen ? 'No favourites left to watch.' : 'No favourites yet. Tap the star on a list to keep it here.') : `No lists here for ${y}${st.unseen ? ' that you have not watched' : ''}.` }),
+    : el('p', { class: 'tp-note', text: words.length ? 'No list has that in its title.' : hist ? 'Nothing watched yet. Videos you watch are listed here.' : st.topic === 'fav' ? (st.unseen ? 'No favourites left to watch.' : 'No favourites yet. Tap the star on a list to keep it here.') : `No lists here for ${y}${st.unseen ? ' that you have not watched' : ''}.` }),
     el('div', { class: 'tp-foot' },
       el('span', { text: D.scanned_at ? `Last searched ${since(new Date(D.scanned_at * 1000).toISOString())}` : '' }),
       el('button', { class: 'btn ghost sm', type: 'button', 'data-edit': '1', text: 'Search for new lists', onclick: () => start({ scan: true }) }),
@@ -381,17 +404,19 @@ function star(it, cls = 'tp-star') {
   return b;
 }
 
+/** How far an unfinished video was watched: a line along the bottom of its picture. */
+const far = (p) => (p.pos && !p.seen && p.secs ? el('i', { class: 'tp-far', role: 'img', 'aria-label': `${Math.round(100 * p.pos / p.secs)}% watched` }, el('b', { style: `width:${Math.max(3, Math.min(100, 100 * p.pos / p.secs)).toFixed(1)}%` })) : null);
 /** One tile: a list, or in History (h) one video of it that was watched. */
 function card(it, h = null) {
-  if (h) return el('article', { 'data-id': h.id, class: 'tp-card seen' },
+  if (h) return el('article', { 'data-id': h.id, class: `tp-card${h.seen ? ' seen' : ''}` },
     el('button', { class: 'tp-open', type: 'button', 'aria-label': `Play ${h.title}`, onclick: (e) => play(it, e.currentTarget.closest('.tp-card'), h) },
-      el('span', { class: 'tp-th' }, thumb(h.id), tick(), h.secs ? el('span', { class: 'tp-len', text: fmtLen(h.secs) }) : null),
-      el('span', { class: 'tp-t', text: h.title }), el('span', { class: 'tp-c', text: `${it.channel} \u00b7 watched ${h.at > 1e9 ? since(new Date(h.at * 1000).toISOString()) : 'earlier'}` })), star(it),
+      el('span', { class: 'tp-th' }, thumb(h.id), h.seen ? tick() : null, h.secs ? el('span', { class: 'tp-len', text: h.seen ? fmtLen(h.secs) : `${fmtLen(Math.max(1, h.secs - h.pos))} left` }) : null, far(h)),
+      el('span', { class: 'tp-t', text: h.title }), el('span', { class: 'tp-c', text: `${it.channel} \u00b7 ${h.seen ? 'watched' : 'not finished,'} ${h.at > 1e9 ? since(new Date(h.at * 1000).toISOString()) : 'earlier'}` })), star(it),
     el('button', { class: 'tp-star tp-rm', type: 'button', 'data-edit': '1', title: 'Remove', 'aria-label': `Remove from the Trophy Shelf: ${h.title}`, onclick: () => remove([h.id], 'Video') }, sprite('close')));
   const secs = fmtLen(it.secs), np = it.parts?.length, seen = allSeen(it), n = seenN(it), pop = seen && popped.delete(it.id);
   return el('article', { 'data-id': it.id, class: `tp-card${np ? ' stack' : ''}${seen ? ' seen' : ''}` },
     el('button', { class: 'tp-open', type: 'button', 'aria-label': `Play ${it.title}`, onclick: (e) => play(it, e.currentTarget.closest('.tp-card')) },
-      el('span', { class: 'tp-th' }, thumb(it.id), seen ? tick(pop) : isNew(it) ? el('span', { class: 'tp-new', text: 'New' }) : null, np ? el('span', { class: 'tp-parts', text: n && !seen ? `${n} of ${np} watched` : `${np} parts` }) : null, secs ? el('span', { class: 'tp-len', text: secs }) : null),
+      el('span', { class: 'tp-th' }, thumb(it.id), seen ? tick(pop) : isNew(it) ? el('span', { class: 'tp-new', text: 'New' }) : null, np ? el('span', { class: 'tp-parts', text: n && !seen ? `${n} of ${np} watched` : `${np} parts` }) : null, secs ? el('span', { class: 'tp-len', text: secs }) : null, np ? null : far(it)),
       el('span', { class: 'tp-t', text: it.title }), el('span', { class: 'tp-c', text: `${it.channel}${it.when ? ` · ${since(it.when)}` : ''}` })), star(it),
     el('button', { class: 'tp-star tp-rm', type: 'button', 'data-edit': '1', title: 'Remove', 'aria-label': `Remove from the Trophy Shelf: ${it.title}`, onclick: () => remove(idsOf(it), whatIs(it)) }, sprite('close')));
 }
@@ -402,7 +427,7 @@ function play(it, src, first = null) {
   const dlg = el('dialog', { class: 'tp-play', 'aria-label': it.title });
   const frame = el('div', { class: 'tp-frame' }), yt = el('a', { class: 'btn ghost sm', target: '_blank', rel: 'noopener noreferrer', text: 'Open on YouTube' });
   const parts = el('ol', { class: 'tp-plist' }), flash = el('i', { class: 'card-flash', 'aria-hidden': 'true' });
-  let landing = 0, closing = false, cur = null, ping = 0;
+  let landing = 0, closing = false, cur = null, ping = 0, started = false, sent = Date.now();
   const seenBtn = el('button', { class: 'btn ghost sm', type: 'button', onclick: () => setSeen(cur, !cur.seen) });
   const paintSeen = () => {
     seenBtn.textContent = cur.seen ? 'Watched. Undo' : 'Mark as watched';
@@ -423,6 +448,11 @@ function play(it, src, first = null) {
     try { i = JSON.parse(e.data)?.info; } catch { return; }
     if (!i || typeof i !== 'object') return;
     if (i.duration > 0) f.len = i.duration;
+    if (!f.done && !cur.seen && i.currentTime >= START && f.len && !(cur.secs && Math.abs(f.len - cur.secs) > 10) && f.len - i.currentTime > LEFT && Math.abs(i.currentTime - (f.kept || 0)) >= 5) {
+      f.kept = i.currentTime; started = true;
+      markPos(cur, i.currentTime);
+      if (Date.now() - sent > 30000) { sent = Date.now(); pushProgress(); }
+    }
     if (f.done || !f.len || (cur.secs && Math.abs(f.len - cur.secs) > 10)) return;       // another length: that is an advert
     if (i.playerState === 0 || (i.currentTime > 0 && f.len - i.currentTime <= LEFT)) {
       const again = cur.seen;                                  // watched before: it moves to the front of History, without a word
@@ -433,11 +463,12 @@ function play(it, src, first = null) {
   addEventListener('message', heard);
   const load = (v) => {
     clearTimeout(landing); clearInterval(ping);
-    const f = el('iframe', { src: `${PLAYER}/embed/${v.id}?autoplay=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`, title: v.title, referrerpolicy: 'strict-origin-when-cross-origin', allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true });
+    const f = el('iframe', { src: `${PLAYER}/embed/${v.id}?autoplay=1${!v.seen && v.pos ? `&start=${Math.max(0, v.pos - 3)}` : ''}&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`, title: v.title, referrerpolicy: 'strict-origin-when-cross-origin', allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true });
     frame.replaceChildren(f);
     ping = setInterval(() => f.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), PLAYER), 500);
   };
   const show = (v, wait = 0) => {
+    if (started) pushProgress();                               // another part: the helper gets how far this one was
     cur = v;
     yt.href = `https://www.youtube.com/watch?v=${v.id}`;
     for (const b of parts.querySelectorAll('button')) b.setAttribute('aria-current', String(b.dataset.id === v.id));
@@ -472,7 +503,7 @@ function play(it, src, first = null) {
   const flip = el('div', { class: 'card-flip tp-flip' }, el('div', { class: 'card-back', 'aria-hidden': 'true' }, el('i', { class: 'cb-title', text: it.title }), el('b', { class: 'cb-bar' })), card, flash);
   dlg.append(flip);
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
-  dlg.addEventListener('close', () => { clearTimeout(landing); clearInterval(ping); removeEventListener('message', heard); unsweep(flip); dlg.remove(); });
+  dlg.addEventListener('close', () => { clearTimeout(landing); clearInterval(ping); removeEventListener('message', heard); unsweep(flip); dlg.remove(); if (started) { pushProgress(); paint(); } });
   dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });
   document.body.append(dlg);
   unsweep(null, true);                                         // dust still falling from the last one
