@@ -28,6 +28,7 @@ Click a picture to see it larger.
     <td align="center"><a href="docs/wall.jpg"><img src="docs/wall.jpg" alt="The wall of covers"></a><br>Wall</td>
     <td align="center"><a href="docs/shelf.jpg"><img src="docs/shelf.jpg" alt="The cube shelf"></a><br>Shelf</td>
     <td align="center"><a href="docs/game-page.jpg"><img src="docs/game-page.jpg" alt="A game page, styled as a rulebook page"></a><br>Game page</td>
+    <td align="center"><a href="docs/trophy-shelf.jpg"><img src="docs/trophy-shelf.jpg" alt="The Trophy Shelf: top lists from YouTube channels"></a><br>Trophy Shelf</td>
   </tr>
 </table>
 
