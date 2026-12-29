@@ -13,8 +13,8 @@ HEADERS = {"User-Agent": lookup.UA, "Accept-Language": "en-US,en;q=0.9", "Cookie
 PAUSE = 0.5                       # seconds between two channel searches
 MIN_SECS = 180                    # shorter than this is a Short or a trailer
 REFRESH_DAYS = 7
-QUERIES = ("top 10", "best board games", "most anticipated games")
-YEAR_QUERIES = ("top 10 {y}", "best games {y}", "most anticipated {y}")
+QUERIES = ("top 10", "best board games", "most anticipated games", "ranked")
+YEAR_QUERIES = ("top 10 {y}", "best games {y}", "most anticipated {y}", "ranked {y}")
 GIVE_UP = 8                       # this many searches failing in a row: YouTube is not answering, stop
 
 # ---- reading a title -------------------------------------------------------------------------------------------------
@@ -27,7 +27,8 @@ _RANGE = re.compile(r"[\[(]?\s*(?:numbers?\s*|nos?\.?\s*)?#?\b(\d{1,3})\s*(?:-|\
                     r"(?!\s*(?:\+|-)?\s*(?:players?|hours?|hrs?|min|people|ages?|years?|p\b))", re.I)
 _PART = re.compile(r"[\[(]?\s*\b(?:part|pt|episode|ep|day|vol|volume)\b\.?\s*#?(\d{1,2}|one|two|three|four|five|six)\b(?:\s*(?:of|/)\s*\d{1,2})?\s*[\])]?", re.I)
 
-_STRONG = re.compile(r"\btop\s*\d+\b|\btier (?:list|rank)|\banticipated\b|\bhidden gems?\b", re.I)
+_RANKING = r"\b(?:re-?)?rank(?:ed|ings?|ening)\b|\b(?:let'?s|we) rank\b|\branks (?:his|her|their|the|all|every)\b|\btier[- ]?(?:list|rank)|\b(?:worst to best|best to worst)\b"
+_STRONG = re.compile(_RANKING + r"|\btop\s*\d+\b|\banticipated\b|\bhidden gems?\b", re.I)
 _LISTY = re.compile(
     r"\brank(?:ed|ing|ings|s)\b|\bunder-?rated\b|\bover-?rated\b|\bdisappoint(?:ing|ed|ments?)\b"
     rf"|\bbest\b.*\b{_GAMES}\b|\b{_GAMES}\b.*\bbest\b|\bworst\b.*\b{_GAMES}\b|\b{_GAMES}\b.*\bworst\b"
@@ -68,6 +69,7 @@ def is_list(title, secs=0):
 TOPICS = [                       # id, pattern; a video can have several
     ("anticipated", r"\banticipat|\bmost wanted\b|\bupcoming\b|\blooking forward\b|\bexcited (?:for|about)\b|\bcoming (?:soon|in|to)\b|\bhyped?\b|\bto (?:watch|look) (?:out )?for\b|\bto (?:see|check out|watch)\s*(?:@|at\b)|\bmust[- ]see\b"),
     ("alltime", r"\ball[- ]?time\b|\btop (?:2[05]|30|40|50|75|100|150|200)\b|\bgames ever\b|\bever (?:made|played)\b"),
+    ("ranking", _RANKING),
     ("solo", r"\bsolo\b|\bsoloable\b|\bone[- ]player\b|\b1[- ]player\b|\bsolitaire\b"),
     ("two", r"\b(?:2|two)[- ]?players?\b|\bat (?:2|two)\b|\bfor (?:2|two)\b|\bcouples?\b|\bdate night\b|\bduel(?:l?ing)?\b|\bhead[- ]to[- ]head\b"),
     ("coop", r"\bco-?ops?\b|\bco-?operative\b"),

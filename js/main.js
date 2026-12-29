@@ -781,7 +781,7 @@ async function fetchExtras(id, d, how = {}) {
     findVideos(d.name, how).then(async (v) => {
       let n = 0;
       await media.noteVideoSecs(id, Object.fromEntries([...(v.howto || []), ...(v.review || [])].filter((x) => x.secs).map((x) => [x.id, x.secs])));   // lengths (1.58.4)
-      for (const x of media.pickNewVideos(id, [], [...(v.howto || []), ...(v.review || [])])) {   // up to VIDEO_LIMIT (30), plus new channels
+      for (const x of media.pickNewVideos(id, [], [...(v.howto || []), ...(v.review || [])])) {   // up to VIDEO_LIMIT (50), plus new channels
         try { await media.addVideo(id, `https://www.youtube.com/watch?v=${x.id}`, { title: x.title, channel: x.channel, published: x.published_at }); n++; } catch { /* already there */ }
       }
       if (n) got.push(`${n} video${n > 1 ? 's' : ''}`);
@@ -1205,6 +1205,8 @@ const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'],
  *  (1.53.4): drop the oldest when adding one. The full history is in CHANGELOG.md. */
 const UPDATES_MAX = 5;
 const UPDATES = [
+  ['1.68.0', '29/dec/2026', 'The Trophy Shelf now searches your channels for ranking and tier list videos too, with a new Rankings choice under Topic.'],
+  ['1.67.1', '29/dec/2026', 'A game can now get up to 50 videos from a search, up from 30.'],
   ['1.67.0', '29/dec/2026', 'Finding videos for a game now also looks inside each of your YouTube channels, so older videos are no longer missed. It takes a little longer and shows how far it is.'],
   ['1.66.1', '29/dec/2026', 'The Trophy Shelf video window closes by itself when the video ends.'],
   ['1.66.0', '29/dec/2026', 'Trophy Shelf History also shows videos you have not finished, with how much is left. Open one and it continues where you stopped.'],

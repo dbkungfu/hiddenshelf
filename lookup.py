@@ -297,7 +297,7 @@ def find_videos(name, preferred=(), deep=True):
         ranked.sort(key=lambda x: -x[0])
         # Every matching video from the preferred channels, best first; a channel can give several (1.48.2).
         # Only preferred channels (1.46.8, the owner's choice). How many are added is decided by the app, which knows
-        # what the game already has: up to 30 per game (VIDEO_LIMIT in media.js), plus any from a channel the game has nothing from yet.
+        # what the game already has: up to 50 per game (VIDEO_LIMIT in media.js), plus any from a channel the game has nothing from yet.
         res[kind] = [dict(v, kind=kind) for _, v in ranked if is_pref(v)]
     if not deep:
         return res

@@ -10,7 +10,7 @@ import { icon as sprite } from './icons.js';
 import { editHeaders, noteResponse } from './editlock.js';
 import { isSimple, onMode } from './mode.js';
 
-const TOPICS = [['year', 'Best of the year'], ['alltime', 'All-time'], ['solo', 'Solo'], ['two', '2 players'], ['coop', 'Co-op'], ['family', 'Family & party'],
+const TOPICS = [['year', 'Best of the year'], ['alltime', 'All-time'], ['ranking', 'Rankings'], ['solo', 'Solo'], ['two', '2 players'], ['coop', 'Co-op'], ['family', 'Family & party'],
   ['strategy', 'Strategy'], ['gems', 'Hidden gems'], ['worst', 'Worst & culls'], ['beginner', 'Beginner'], ['anticipated', 'Most anticipated'], ['monthly', 'Monthly']];
 const MORE = [['type', 'By game type'], ['small', 'Small, quick or budget'], ['theme', 'By theme'], ['extras', 'Expansions & extras']];
 /** Lists on a page: whole rows, and on a computer as many as fit under the filters. */

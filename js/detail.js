@@ -539,7 +539,7 @@ function renderVideos(g) {
     again.disabled = true; again.textContent = 'Searching YouTube…'; msg.textContent = '';
     try {
       const r = await deps.findVideos(g.title, (done, of) => { again.textContent = `Searching your channels: ${done} of ${of}`; });
-      // what the game shows now (built in, not hidden; and yours), then up to VIDEO_LIMIT (30) in all, plus channels it has nothing from yet
+      // what the game shows now (built in, not hidden; and yours), then up to VIDEO_LIMIT (50) in all, plus channels it has nothing from yet
       const existing = [...(currentFull.videos || []).filter((v) => !media.isHidden(g.id, `v:${ytId(v.url) || v.url}`)).map((v) => ({ id: ytId(v.url), channel: v.channel })),
         ...media.videos(g.id).map((v) => ({ id: v.id, channel: v.channel }))];
       let n = 0;
