@@ -427,7 +427,7 @@ function play(it, src, first = null) {
   const dlg = el('dialog', { class: 'tp-play', 'aria-label': it.title });
   const frame = el('div', { class: 'tp-frame' }), yt = el('a', { class: 'btn ghost sm', target: '_blank', rel: 'noopener noreferrer', text: 'Open on YouTube' });
   const parts = el('ol', { class: 'tp-plist' }), flash = el('i', { class: 'card-flash', 'aria-hidden': 'true' });
-  let landing = 0, closing = false, cur = null, ping = 0, started = false, sent = Date.now();
+  let landing = 0, closing = false, cur = null, ping = 0, started = false, sent = Date.now(), ending = 0;
   const seenBtn = el('button', { class: 'btn ghost sm', type: 'button', onclick: () => setSeen(cur, !cur.seen) });
   const paintSeen = () => {
     seenBtn.textContent = cur.seen ? 'Watched. Undo' : 'Mark as watched';
@@ -448,6 +448,10 @@ function play(it, src, first = null) {
     try { i = JSON.parse(e.data)?.info; } catch { return; }
     if (!i || typeof i !== 'object') return;
     if (i.duration > 0) f.len = i.duration;
+    if (i.currentTime > 0) f.at = i.currentTime;
+    // the end of the video itself, not of an advert: the window closes, unless it is played again within a moment (1.66.1)
+    if (i.playerState === 0 && f.len && !(cur.secs && Math.abs(f.len - cur.secs) > 10) && f.len - (f.at || 0) <= LEFT) { clearTimeout(ending); ending = setTimeout(close, 1500); }
+    else if (i.playerState === 1 || i.playerState === 3) clearTimeout(ending);
     if (!f.done && !cur.seen && i.currentTime >= START && f.len && !(cur.secs && Math.abs(f.len - cur.secs) > 10) && f.len - i.currentTime > LEFT && Math.abs(i.currentTime - (f.kept || 0)) >= 5) {
       f.kept = i.currentTime; started = true;
       markPos(cur, i.currentTime);
@@ -462,7 +466,7 @@ function play(it, src, first = null) {
   };
   addEventListener('message', heard);
   const load = (v) => {
-    clearTimeout(landing); clearInterval(ping);
+    clearTimeout(landing); clearTimeout(ending); clearInterval(ping);
     const f = el('iframe', { src: `${PLAYER}/embed/${v.id}?autoplay=1${!v.seen && v.pos ? `&start=${Math.max(0, v.pos - 3)}` : ''}&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`, title: v.title, referrerpolicy: 'strict-origin-when-cross-origin', allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true });
     frame.replaceChildren(f);
     ping = setInterval(() => f.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), PLAYER), 500);
@@ -481,7 +485,7 @@ function play(it, src, first = null) {
   const close = () => {
     if (closing) return;
     closing = true;
-    clearTimeout(landing); clearInterval(ping);
+    clearTimeout(landing); clearTimeout(ending); clearInterval(ping);
     if (!fxOn()) { dlg.close(); return; }
     frame.replaceChildren(thumb(cur.id));                      // stops the sound at once
     flip.getAnimations().forEach((a) => a.cancel());
@@ -503,7 +507,7 @@ function play(it, src, first = null) {
   const flip = el('div', { class: 'card-flip tp-flip' }, el('div', { class: 'card-back', 'aria-hidden': 'true' }, el('i', { class: 'cb-title', text: it.title }), el('b', { class: 'cb-bar' })), card, flash);
   dlg.append(flip);
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
-  dlg.addEventListener('close', () => { clearTimeout(landing); clearInterval(ping); removeEventListener('message', heard); unsweep(flip); dlg.remove(); if (started) { pushProgress(); paint(); } });
+  dlg.addEventListener('close', () => { clearTimeout(landing); clearTimeout(ending); clearInterval(ping); removeEventListener('message', heard); unsweep(flip); dlg.remove(); if (started) { pushProgress(); paint(); } });
   dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });
   document.body.append(dlg);
   unsweep(null, true);                                         // dust still falling from the last one
