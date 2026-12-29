@@ -145,6 +145,7 @@ async function topsForZip() {
     if (!backup || !Object.keys(backup.videos || {}).length) return null;
     const mine = waitingTicks();                                   // ticks from this device that the helper does not have yet
     backup.watched = [...new Set([...backup.watched.filter((i) => mine[i] !== 0), ...Object.keys(mine).filter((i) => mine[i] && backup.videos[i])])];
+    backup.seen_at = { ...backup.seen_at, ...Object.fromEntries(Object.entries(mine).filter(([i, t]) => t > 1e9 && backup.videos[i])) };
     return { name: 'trophy-shelf.json', data: JSON.stringify({ ...head('trophy_shelf'), min_app_version: '1.64.0', ...backup }) };
   } catch { return null; }
 }
@@ -265,8 +266,8 @@ export async function applyImport(read, mode = 'merge', onProgress = () => {}, {
         continue;
       }
       if (data.file_type === 'trophy_shelf') {                      // the Trophy Shelf back to the helper (1.64.0)
-        const { scanned_at, years, hidden, favs, watched, videos } = data;
-        const r = noteResponse(await fetch('api/toplists', { method: 'POST', headers: editHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ restore: { scanned_at, years, hidden, favs, watched, videos } }) }));
+        const { scanned_at, years, hidden, favs, watched, videos, seen_at } = data;
+        const r = noteResponse(await fetch('api/toplists', { method: 'POST', headers: editHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ restore: { scanned_at, years, hidden, favs, watched, videos, seen_at } }) }));
         const j = await r.json().catch(() => ({}));
         if (!r.ok || !('lists' in j)) throw new Error([400, 404, 405, 501].includes(r.status) ? 'The Trophy Shelf can only be restored where an up-to-date helper runs (start.bat, run.bat or your home server).' : (j.error || `Could not restore the Trophy Shelf (${r.status}).`));
         const had = Object.keys(videos || {}).length - j.lists;

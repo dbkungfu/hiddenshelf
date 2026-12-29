@@ -1870,25 +1870,33 @@ dialog.lk-dlg::backdrop { background: rgba(8, 6, 13, 0.72); backdrop-filter: blu
 .tp-note { padding: 40px 0; text-align: center; color: var(--smoke); }
 .tp-first { max-width: 620px; margin: 9vh auto 0; text-align: center; } .tp-first h3 { margin: 0 0 8px; font: 700 1.6rem var(--font-display); } .tp-first p { margin: 0 0 20px; color: var(--smoke); }
 /* the video window is a card that turns over, like the game page (.card-flip): the window itself is an invisible frame */
-dialog.tp-play { width: min(960px, calc(100vw - 24px)); max-width: none; max-height: none; padding: 0; border: 0; background: none; color: var(--chalk); overflow: visible; }
+dialog.tp-play { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: var(--chalk); overflow: visible; }
 dialog.tp-play::backdrop { background: rgba(10, 8, 16, 0.72); backdrop-filter: blur(3px); }
 dialog.tp-play:has(.flipping)::backdrop { background: rgba(10, 8, 16, 0.84); backdrop-filter: none; }
 dialog.tp-play.vanishing::backdrop { backdrop-filter: none; animation: tpDim 1s forwards; }
 @keyframes tpDim { 0%, 25% { background: rgba(10, 8, 16, 0.84); } 100% { background: rgba(10, 8, 16, 0); } }
-.card-flip.tp-flip { width: 100%; height: auto; }
-.tp-pcard { position: relative; max-height: calc(100dvh - 24px); padding: 18px; border: 1px solid var(--line); border-radius: 20px; background: var(--dusk); box-shadow: 0 40px 100px -20px rgba(0, 0, 0, 0.8); overflow: auto; overscroll-behavior: contain; }
+.card-flip.tp-flip { width: 100%; height: 100%; }
+/* it fills the whole screen (1.65.2): title and buttons in one bar, all the rest is the video, with the parts of a series beside it */
+.tp-pcard { position: relative; box-sizing: border-box; height: 100%; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; gap: 10px 16px; background: var(--dusk);
+  padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+.tp-pbody { grid-column: 1 / -1; grid-row: 2; min-height: 0; display: flex; gap: 14px; }
 .card-flip.flipping .tp-pcard { backface-visibility: hidden; }
-.tp-flip .card-back, .tp-flip .card-flash { border-radius: 20px; }
+.tp-flip .card-back, .tp-flip .card-flash { border-radius: 0; }
 .tp-flip .cb-title { font-size: clamp(1.4rem, 4vw, 2.8rem); }
-.tp-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.tp-phead { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; } .tp-phead .icon { flex: none; }
-.tp-phead h3 { margin: 0; font: 700 1.25rem/1.25 var(--font-display); overflow-wrap: anywhere; } .tp-phead p { margin: 3px 0 0; color: var(--smoke); }
-.tp-frame { aspect-ratio: 16 / 9; max-height: 68dvh; width: 100%; border-radius: 12px; overflow: hidden; background: #000; } .tp-frame iframe { width: 100%; height: 100%; border: 0; display: block; }
-.tp-plist { list-style: none; margin: 12px 0 0; padding: 0; max-height: 210px; overflow: auto; }
+.tp-frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.tp-phead { grid-row: 1; grid-column: 1; min-width: 0; align-self: center; } .tp-phead .icon { position: absolute; z-index: 2; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); }
+.tp-phead h3 { margin: 0; font: 700 1.2rem/1.25 var(--font-display); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .tp-phead p { margin: 2px 0 0; color: var(--smoke); }
+.tp-frame { flex: 1; min-width: 0; border-radius: 12px; overflow: hidden; background: #000; } .tp-frame iframe { width: 100%; height: 100%; border: 0; display: block; }
+.tp-plist { flex: 0 0 clamp(240px, 24vw, 380px); list-style: none; margin: 0; padding: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .tp-plist button { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 40px; padding: 8px 12px; border: 0; border-radius: 10px; background: none; text-align: left; cursor: pointer; } .tp-plist i { flex: none; font-style: normal; color: var(--smoke); }
 .tp-plist button { align-items: center; } .tp-plist button > span:not(.tp-tick) { flex: 1; min-width: 0; } .tp-plist .tp-tick { position: static; flex: none; width: 22px; height: 22px; visibility: hidden; } .tp-plist button.seen .tp-tick { visibility: visible; }
 .tp-plist button:hover { background: rgba(243, 239, 231, 0.06); } .tp-plist button[aria-current='true'] { background: rgba(243, 239, 231, 0.13); font-weight: 700; }
-.tp-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; } .tp-acts .tp-star { position: static; cursor: pointer; }
+.tp-acts { grid-row: 1; grid-column: 2; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-right: 54px; }
+@media (max-height: 480px) { .tp-pcard { row-gap: 6px; } .tp-phead p { display: none; } .tp-phead h3 { font-size: 1rem; -webkit-line-clamp: 1; } }
+@media (max-width: 1100px) and (orientation: portrait) { /* the buttons go to the bottom, by the thumb; a series lists its parts under the video */
+  .tp-pcard { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); padding-left: 0; padding-right: 0; }
+  .tp-phead { padding: 0 60px 0 14px; } .tp-acts { grid-row: 3; grid-column: 1; margin: 0; padding: 0 14px; justify-content: center; }
+  .tp-pbody { flex-direction: column; } .tp-frame { border-radius: 0; } .has-parts .tp-frame { flex: none; width: 100%; aspect-ratio: 16 / 9; } .tp-plist { flex: 1; min-height: 0; padding: 0 6px; } } .tp-acts .tp-star { position: static; cursor: pointer; }
 @media (max-width: 1000px) { .tp-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 700px) {
   /* phone: the heading and Next on one line, the numbers under them */

@@ -1196,6 +1196,9 @@ const SETTINGS_TABS = [['backup', 'Backup and sync'], ['glance', 'At a glance'],
  *  (1.53.4): drop the oldest when adding one. The full history is in CHANGELOG.md. */
 const UPDATES_MAX = 5;
 const UPDATES = [
+  ['1.65.2', '29/dec/2026', 'On the Trophy Shelf, the video window now fills the whole screen.'],
+  ['1.65.1', '29/dec/2026', 'Watched ticks and History now reach all your devices in view only too.'],
+  ['1.65.0', '29/dec/2026', 'New History filter on the Trophy Shelf: the last 10 videos you watched, newest first.'],
   ['1.64.4', '29/dec/2026', 'Trophy Shelf favourites work in view only again: tap the star any time, without your 3 words.'],
   ['1.64.3', '28/dec/2026', 'New look for the watched tick on the Trophy Shelf: a raised green tick, without the circle.'],
   ['1.64.2', '28/dec/2026', 'Adding a Trophy Shelf list to your favourites, or taking it off, now needs editing on too. In view only, your favourites still show their star.'],

@@ -488,7 +488,7 @@ TOPS = toplists.TopLists(os.path.join(DATA or os.path.join(os.path.dirname(ROOT)
 
 
 def change_tops(req):
-    """{scan:true} | {year:2019} | {hide:[ids]} | {unhide:true or [ids]} | {fav:[ids], on:bool} | {watched:[ids], unwatched:[ids]} | {drop_year:2019} | {add:link} | {restore:{...}}. Returns (status, body)."""
+    """{scan:true} | {year:2019} | {hide:[ids]} | {unhide:true or [ids]} | {fav:[ids], on:bool} | {watched:[ids], unwatched:[ids], at:{id:seconds}} | {drop_year:2019} | {add:link} | {restore:{...}}. Returns (status, body)."""
     ids = lambda k: [str(i) for i in req[k][:300]] if isinstance(req.get(k), list) else []
     if req.get("scan") or req.get("year"):
         rows = channel_rows()
@@ -513,7 +513,7 @@ def change_tops(req):
     elif ids("fav"):
         TOPS.fav(ids("fav"), bool(req.get("on")))
     elif ids("watched") or ids("unwatched"):
-        TOPS.watch(ids("watched"), ids("unwatched"))
+        TOPS.watch(ids("watched"), ids("unwatched"), req.get("at"))
     elif isinstance(req.get("drop_year"), int):
         TOPS.drop_year(req["drop_year"])
     else:
@@ -628,7 +628,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 assert isinstance(req, dict)
             except (ValueError, AssertionError):
                 return self._send(400, {"error": "Nothing to do."})
-            if not free and not (req.get("fav") and set(req) <= {"fav", "on"}):      # favourites need no unlocking (1.64.4)
+            if not free and not (req and (set(req) <= {"fav", "on"} or set(req) <= {"watched", "unwatched", "at"})):      # favourites (1.64.4) and watched ticks (1.65.1) need no unlocking
                 return self._locked()
             code, body = change_tops(req)
             return self._send(code, body)

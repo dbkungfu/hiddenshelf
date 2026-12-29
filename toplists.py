@@ -211,7 +211,7 @@ class TopLists:
         self.path = path
         self.lock = threading.Lock()
         self.job = {"running": False}
-        self.data = {"file_type": "hidden-shelf-toplists", "schema_version": 1, "scanned_at": 0, "years": [], "hidden": [], "favs": [], "watched": [], "videos": {}}
+        self.data = {"file_type": "hidden-shelf-toplists", "schema_version": 1, "scanned_at": 0, "years": [], "hidden": [], "favs": [], "watched": [], "seen_at": {}, "videos": {}}
         try:
             with open(path, encoding="utf-8") as f:
                 j = json.load(f)
@@ -398,9 +398,17 @@ class TopLists:
             self.data["favs"] = keep + ids if on else keep
             self._save()
 
-    def watch(self, on, off=()):
-        """Mark videos as watched, or not watched. Each part of a series counts by itself."""
+    def watch(self, on, off=(), at=None):
+        """Mark videos as watched, or not watched. Each part of a series counts by itself. at: {id: when, in seconds} for History (1.65.0)."""
+        now, at = int(time.time()), at if isinstance(at, dict) else {}
         with self.lock:
+            when = self.data["seen_at"]
+            for i in off:
+                when.pop(i, None)
+            for i in on:
+                t = at.get(i)
+                if i in self.data["videos"]:
+                    when[i] = max(when.get(i, 0), min(int(t), now) if type(t) in (int, float) and t > 1e9 else now)
             have = [i for i in self.data["watched"] if i not in off]
             self.data["watched"] = have + [i for i in on if i in self.data["videos"] and i not in have]
             self._save()
@@ -417,7 +425,7 @@ class TopLists:
             self._save()
 
     # -- backups (1.64.0)
-    KEPT = ("scanned_at", "years", "hidden", "favs", "watched", "videos")
+    KEPT = ("scanned_at", "years", "hidden", "favs", "watched", "seen_at", "videos")
 
     def export(self):
         """Everything worth keeping, for Export everything."""
@@ -458,6 +466,10 @@ class TopLists:
                 new = [i for i in dict.fromkeys(x for x in listed(k) if isinstance(x, str)) if i in vids and i not in have]
                 self.data[k] = self.data[k] + new
                 out[k] = len(new)
+            seen, when = set(self.data["watched"]), self.data["seen_at"]
+            for i, t in (b["seen_at"] if isinstance(b.get("seen_at"), dict) else {}).items():
+                if i in seen and 1e9 < num(t) <= time.time():
+                    when[i] = max(when.get(i, 0), num(t))
             now, base = time.gmtime().tm_year, self.base_years()
             for y in listed("years"):
                 if isinstance(y, int) and 2006 <= y <= now and y not in base and y not in self.data["years"]:
@@ -472,7 +484,9 @@ class TopLists:
         names = {c["handle"].lower(): c["name"] for c in channels}
         now_year = time.gmtime().tm_year
         with self.lock:
-            hidden, favs, watched = set(self.data["hidden"]), set(self.data["favs"]), set(self.data["watched"])
+            hidden, favs = set(self.data["hidden"]), set(self.data["favs"])
+            # when each was watched; ticks from before 1.65.0 have no time, only their order
+            watched = {i: self.data["seen_at"].get(i) or n + 1 for n, i in enumerate(self.data["watched"])}
             rows = [dict(r, id=i) for i, r in self.data["videos"].items() if i not in hidden and (r["h"].lower() in names or i in favs or r.get("m"))]
             removed = [{"id": i, "title": r["t"], "channel": names.get(r["h"].lower()) or r.get("n") or r["h"]}
                        for i in reversed(self.data["hidden"]) for r in [self.data["videos"].get(i)] if r]
@@ -486,7 +500,7 @@ class TopLists:
             i["fav"] = any(x["id"] in favs for x in i.get("parts", [i]))
             for x in i.get("parts", [i]):
                 if x["id"] in watched:
-                    x["seen"] = True
+                    x["seen"], x["at"] = True, watched[x["id"]]
         # a favourite stays on the page however old it gets, even if its channel was taken off the list
         items = [i for i in items if i["fav"] or i["year"] in years or ("anticipated" in i["topics"] and i["year"] == now_year + 1)]
         items.sort(key=lambda i: i["when"], reverse=True)

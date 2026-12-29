@@ -35,29 +35,32 @@ const idsOf = (it) => (it.parts || [it]).map((p) => p.id);
 const isNew = (it) => lastSeen > 0 && it.added * 1000 > lastSeen && Date.now() - Date.parse(it.when) < 60 * 864e5;
 
 // ---- watched videos (1.62.4) ----
-// A video is watched once 20 seconds or less are left, or when you say so. Watching must never ask for the 3 words, so
-// the tick is kept on this device at once and goes to the helper, for every device, as soon as editing is on here.
+// A video is watched once 20 seconds or less are left, or when you say so. Watching never asks for the 3 words (1.65.1):
+// the tick is kept on this device at once and goes to the helper, for every device; if that fails it is sent again next time.
 const LEFT = 20;
 export const waitingTicks = () => readW();                      // for Export everything
-const readW = () => { try { return JSON.parse(localStorage.getItem(WATCHED)) || {}; } catch { return {}; } };       // {id: 1 watched, 0 not}, only what the helper does not know yet
+const readW = () => { try { return JSON.parse(localStorage.getItem(WATCHED)) || {}; } catch { return {}; } };       // {id: when it was watched (1 before 1.65.0), 0 not watched}, only what the helper does not know yet
 const writeW = (w) => { try { if (Object.keys(w).length) localStorage.setItem(WATCHED, JSON.stringify(w)); else localStorage.removeItem(WATCHED); } catch { /* storage blocked */ } };
 const partsOf = (it) => it.parts || [it];
 const seenN = (it) => partsOf(it).filter((p) => p.seen).length;
 const allSeen = (it) => seenN(it) === partsOf(it).length;
-function applyLocal() { const w = readW(); for (const it of D.items) for (const p of partsOf(it)) if (p.id in w) p.seen = !!w[p.id]; }
+function applyLocal() { const w = readW(); for (const it of D.items) for (const p of partsOf(it)) if (p.id in w) { p.seen = !!w[p.id]; p.at = w[p.id] > 1e9 ? w[p.id] : p.at || 5e8; } }
 async function pushWatched() {
   const w = readW(), ids = Object.keys(w).slice(0, 300);
-  if (!ids.length || isSimple()) return;
-  try { await api({ watched: ids.filter((i) => w[i]), unwatched: ids.filter((i) => !w[i]) }); } catch { return; }      // stays here for next time
+  if (!ids.length) return;
+  try { await api({ watched: ids.filter((i) => w[i]), unwatched: ids.filter((i) => !w[i]), at: Object.fromEntries(ids.filter((i) => w[i] > 1e9).map((i) => [i, w[i]])) }); } catch { return; }      // stays here for next time
   const now = readW();
   for (const i of ids) if (now[i] === w[i]) delete now[i];
   writeW(now);
 }
 function markSeen(ps, on) {
-  const w = readW();
-  for (const p of ps) { p.seen = on; w[p.id] = on ? 1 : 0; }
+  const w = readW(), now = Math.floor(Date.now() / 1000);
+  for (const p of ps) { p.seen = on; p.at = now; w[p.id] = on ? now : 0; }
   writeW(w); pushWatched();
 }
+/** History (1.65.0): the videos watched last, newest first. Each part of a series counts by itself. */
+const HISTORY = 10;
+const history = () => D.items.filter(inChannel).flatMap((it) => partsOf(it).filter((p) => p.seen).map((p) => ({ it, p }))).sort((a, b) => b.p.at - a.p.at).slice(0, HISTORY);
 let tickN = 0;
 /** A raised green tick, lit from the top left (1.64.3; a coin before that). */
 function tick(pop = false) {
@@ -189,7 +192,7 @@ function askYear() {
   dlg.showModal(); y.focus();
 }
 
-const anyYear = (t) => t === 'fav' || t === 'new';
+const anyYear = (t) => t === 'fav' || t === 'new' || t === 'hist';
 /** The years that can be chosen: those with lists, newest first. */
 const years = () => D.years.filter((y) => D.items.some((i) => i.year === y));
 /** The year on show: the one chosen last, or the newest. */
@@ -198,11 +201,11 @@ const yearNow = () => { const ys = years(); return ys.includes(st.year) ? st.yea
 const searched = (y) => D.extra_years.includes(y) || y > new Date().getUTCFullYear() - 3;
 /** Lists looking ahead to next year belong to the newest year. */
 const inYear = (it, y) => it.year === y || (it.year > D.years[0] && y === D.years[0]);
-const inTopic = (it, t) => (t === 'all' ? !it.topics.includes('monthly') && !it.topics.includes('anticipated') : t === 'fav' ? it.fav : t === 'new' ? isNew(it) : it.topics.includes(t));
+const inTopic = (it, t) => (t === 'all' ? !it.topics.includes('monthly') && !it.topics.includes('anticipated') : t === 'fav' ? it.fav : t === 'hist' ? seenN(it) > 0 : t === 'new' ? isNew(it) : it.topics.includes(t));
 const inChannel = (it) => !st.channel || it.handle === st.channel;
 
-const LABEL = new Map([['all', 'All'], ['fav', 'Favourites'], ['new', 'New'], ...TOPICS, ...MORE]);
-const setTopic = (t) => { st.topic = t; st.page = 1; paint(); };
+const LABEL = new Map([['all', 'All'], ['fav', 'Favourites'], ['new', 'New'], ['hist', 'History'], ...TOPICS, ...MORE]);
+const setTopic = (t) => { st.topic = t; st.page = 1; if (t === 'hist') st.unseen = false; paint(); };
 
 function chips() {
   const host = $('#tpChips'), at = host.querySelector('.chips-main')?.scrollLeft || 0;
@@ -220,7 +223,8 @@ function chips() {
     pill('all', 'Topic', anyYear(st.topic) ? 'All' : LABEL.get(st.topic), !anyYear(st.topic) && st.topic !== 'all', topics.map((id) => ({ text: `${LABEL.get(id)}  ${n(id)}`, checked: id === st.topic, onpick: () => setTopic(id) }))),
     pill('screen', 'Channel', names.find(([h]) => h === st.channel)?.[1] || 'Any', !!st.channel, [['', 'Any'], ...names].map(([h, c]) => ({ text: c, checked: h === st.channel, onpick: () => { st.channel = h; st.page = 1; paint(); } }))),
     quick('fav', 'star') || el('button', { type: 'button', class: 'chip', 'aria-pressed': 'false', 'aria-label': 'Favourites', 'data-tip': 'Favourites', onclick: () => setTopic('fav') }, sprite('star'), el('span', { class: 'lab', text: 'Favourites' })),
-    el('button', { type: 'button', class: 'chip', 'aria-pressed': String(st.unseen), 'aria-label': 'Not watched', 'data-tip': 'Not watched', onclick: () => { st.unseen = !st.unseen; st.page = 1; paint(); } }, sprite('unseen'), el('span', { class: 'lab', text: 'Not watched' })),
+    el('button', { type: 'button', class: 'chip', 'aria-pressed': String(st.unseen), 'aria-label': 'Not watched', 'data-tip': 'Not watched', onclick: () => { st.unseen = !st.unseen; if (st.topic === 'hist') st.topic = 'all'; st.page = 1; paint(); } }, sprite('unseen'), el('span', { class: 'lab', text: 'Not watched' })),
+    el('button', { type: 'button', class: 'chip', 'aria-pressed': String(st.topic === 'hist'), 'aria-label': 'History', 'data-tip': 'The last videos you watched', onclick: () => setTopic(st.topic === 'hist' ? 'all' : 'hist') }, sprite('clock'), el('span', { class: 'lab', text: 'History' })),
     quick('new', 'calendar'), quick('solo', 'solo'), quick('coop', 'coop'),
     el('button', { type: 'button', class: 'chip', 'data-edit': '1', 'aria-label': 'Add a video', 'data-tip': 'Add a video', onclick: askVideo }, sprite('plus'), el('span', { text: 'Add video' })),
     dirty ? el('button', { type: 'button', class: 'chip clear', 'aria-label': 'Clear all filters', 'data-tip': 'Clear all filters', onclick: () => { st.channel = ''; st.unseen = false; setTopic('all'); } }, el('span', { text: 'Clear' })) : null));
@@ -249,8 +253,12 @@ function paint() {
   const pool = words.length ? D.items.filter((i) => { const t = norm(`${i.title} ${i.channel}`); return words.every((w) => t.includes(w)); })
     : D.items.filter((i) => inChannel(i) && inTopic(i, st.topic) && (across || inYear(i, y)) && (!st.unseen || !allSeen(i)));
   const cap = words.length ? 'Lists found' : st.topic === 'all' ? `Top lists of ${y}` : across ? LABEL.get(st.topic) : `${LABEL.get(st.topic)}, ${y}`;
-  fill(list, pool.length ? shelf(words.length || across ? '' : String(y), cap, pool)
-    : el('p', { class: 'tp-note', text: words.length ? 'No list has that in its title.' : st.topic === 'fav' ? (st.unseen ? 'No favourites left to watch.' : 'No favourites yet. Tap the star on a list to keep it here.') : `No lists here for ${y}${st.unseen ? ' that you have not watched' : ''}.` }),
+  const hist = !words.length && st.topic === 'hist' ? history() : null;
+  fill(list, hist?.length ? el('section', {},
+    el('div', { class: 'tp-top', id: 'tpTop', tabindex: '-1' }, el('h2', { text: 'History' }), el('span', { class: 'tp-count', text: hist.length === 1 ? 'the last video you watched' : `the last ${hist.length} videos you watched` })),
+    el('div', { class: 'tp-row' }, hist.map(({ it, p }) => card(it, p))))
+    : pool.length && !hist ? shelf(words.length || across ? '' : String(y), cap, pool)
+    : el('p', { class: 'tp-note', text: words.length ? 'No list has that in its title.' : hist ? 'Nothing watched yet. Videos you finish are listed here.' : st.topic === 'fav' ? (st.unseen ? 'No favourites left to watch.' : 'No favourites yet. Tap the star on a list to keep it here.') : `No lists here for ${y}${st.unseen ? ' that you have not watched' : ''}.` }),
     el('div', { class: 'tp-foot' },
       el('span', { text: D.scanned_at ? `Last searched ${since(new Date(D.scanned_at * 1000).toISOString())}` : '' }),
       el('button', { class: 'btn ghost sm', type: 'button', 'data-edit': '1', text: 'Search for new lists', onclick: () => start({ scan: true }) }),
@@ -266,7 +274,7 @@ function shelf(k, cap, items) {
   const from = (st.page - 1) * size;
   return el('section', {},
     el('div', { class: 'tp-top', id: 'tpTop', tabindex: '-1' }, el('h2', { text: cap }), el('span', { class: 'tp-count', text: `${items.length} list${items.length > 1 ? 's' : ''}` }), pages > 1 ? pager(pages) : null),
-    el('div', { class: 'tp-row' }, items.slice(from, from + size).map(card)),
+    el('div', { class: 'tp-row' }, items.slice(from, from + size).map((i) => card(i))),
     extra ? el('div', { class: 'tp-more', 'data-edit': '1' }, el('button', { type: 'button', class: 'btn ghost sm', text: `Remove ${k} from the years`, onclick: async () => { if (await change({ drop_year: Number(k) })) load(); } }))
       : k && !searched(Number(k)) ? el('div', { class: 'tp-more', 'data-edit': '1' }, el('button', { type: 'button', class: 'btn ghost sm', text: `Find more lists of ${k}`, onclick: () => start({ year: Number(k) }) })) : null);
 }
@@ -373,7 +381,13 @@ function star(it, cls = 'tp-star') {
   return b;
 }
 
-function card(it) {
+/** One tile: a list, or in History (h) one video of it that was watched. */
+function card(it, h = null) {
+  if (h) return el('article', { 'data-id': h.id, class: 'tp-card seen' },
+    el('button', { class: 'tp-open', type: 'button', 'aria-label': `Play ${h.title}`, onclick: (e) => play(it, e.currentTarget.closest('.tp-card'), h) },
+      el('span', { class: 'tp-th' }, thumb(h.id), tick(), h.secs ? el('span', { class: 'tp-len', text: fmtLen(h.secs) }) : null),
+      el('span', { class: 'tp-t', text: h.title }), el('span', { class: 'tp-c', text: `${it.channel} \u00b7 watched ${h.at > 1e9 ? since(new Date(h.at * 1000).toISOString()) : 'earlier'}` })), star(it),
+    el('button', { class: 'tp-star tp-rm', type: 'button', 'data-edit': '1', title: 'Remove', 'aria-label': `Remove from the Trophy Shelf: ${h.title}`, onclick: () => remove([h.id], 'Video') }, sprite('close')));
   const secs = fmtLen(it.secs), np = it.parts?.length, seen = allSeen(it), n = seenN(it), pop = seen && popped.delete(it.id);
   return el('article', { 'data-id': it.id, class: `tp-card${np ? ' stack' : ''}${seen ? ' seen' : ''}` },
     el('button', { class: 'tp-open', type: 'button', 'aria-label': `Play ${it.title}`, onclick: (e) => play(it, e.currentTarget.closest('.tp-card')) },
@@ -384,7 +398,7 @@ function card(it) {
 
 /** The player: the video, the parts of a series, favourite, remove. With Cinematic effects on it opens and closes like a
  *  game page (1.62.3): it flies out of the tapped tile, turns over and rattles, and is wiped away by a sweep of light. */
-function play(it, src) {
+function play(it, src, first = null) {
   const dlg = el('dialog', { class: 'tp-play', 'aria-label': it.title });
   const frame = el('div', { class: 'tp-frame' }), yt = el('a', { class: 'btn ghost sm', target: '_blank', rel: 'noopener noreferrer', text: 'Open on YouTube' });
   const parts = el('ol', { class: 'tp-plist' }), flash = el('i', { class: 'card-flash', 'aria-hidden': 'true' });
@@ -395,8 +409,9 @@ function play(it, src) {
     for (const b of parts.querySelectorAll('button')) { const p = it.parts.find((x) => x.id === b.dataset.id); b.classList.toggle('seen', !!p.seen); }
   };
   const setSeen = (v, on) => {
+    const was = v.seen;
     markSeen([v], on);
-    if (on && allSeen(it)) popped.add(it.id);
+    if (on && !was && allSeen(it)) popped.add(it.id);
     paintSeen(); paint();
   };
   // YouTube's player tells the page around it how far it is, once it has been asked to (the "listening" message)
@@ -408,8 +423,12 @@ function play(it, src) {
     try { i = JSON.parse(e.data)?.info; } catch { return; }
     if (!i || typeof i !== 'object') return;
     if (i.duration > 0) f.len = i.duration;
-    if (cur.seen || f.done || !f.len || (cur.secs && Math.abs(f.len - cur.secs) > 10)) return;       // another length: that is an advert
-    if (i.playerState === 0 || (i.currentTime > 0 && f.len - i.currentTime <= LEFT)) { f.done = true; setSeen(cur, true); toast('Marked as watched', 2200); }
+    if (f.done || !f.len || (cur.secs && Math.abs(f.len - cur.secs) > 10)) return;       // another length: that is an advert
+    if (i.playerState === 0 || (i.currentTime > 0 && f.len - i.currentTime <= LEFT)) {
+      const again = cur.seen;                                  // watched before: it moves to the front of History, without a word
+      f.done = true; setSeen(cur, true);
+      if (!again) toast('Marked as watched', 2200);
+    }
   };
   addEventListener('message', heard);
   const load = (v) => {
@@ -444,9 +463,9 @@ function play(it, src) {
       if (dlg.open) dlg.close();
     }, VANISH_MS);
   };
-  const card = el('div', { class: 'tp-pcard' },
+  const card = el('div', { class: `tp-pcard${it.parts ? ' has-parts' : ''}` },
     el('div', { class: 'tp-phead' }, el('div', {}, el('h3', { text: it.title }), el('p', { text: `${it.channel}${it.when ? ` · ${since(it.when)}` : ''}` })), el('button', { class: 'icon', type: 'button', 'aria-label': 'Close the video', onclick: close }, sprite('close'))),
-    frame, it.parts ? parts : null,
+    el('div', { class: 'tp-pbody' }, frame, it.parts ? parts : null),
     el('div', { class: 'tp-acts' }, star(it, 'tp-star tp-act-star'), seenBtn, yt,
       it.parts ? el('button', { class: 'btn ghost sm', type: 'button', 'data-edit': '1', text: 'Remove this part', onclick: async () => { if (await remove([cur.id], 'Part')) close(); } }) : null,
       el('button', { class: 'btn ghost sm', type: 'button', 'data-edit': '1', text: it.parts ? `Remove all ${it.parts.length} parts` : 'Remove', onclick: async () => { if (await remove(idsOf(it), whatIs(it))) close(); } })));
@@ -460,5 +479,5 @@ function play(it, src) {
   dlg.showModal();
   const moved = flipOpen(flip, flash, src);
   sfx(moved ? 'open' : 'tick');
-  show(it.parts?.[0] || it, moved ? FLIP_MS + 100 : 0);
+  show(first || it.parts?.[0] || it, moved ? FLIP_MS + 100 : 0);
 }

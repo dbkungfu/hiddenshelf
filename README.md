@@ -94,7 +94,7 @@ There is no login: anyone on your home network can open it. Don't open its port 
 
 ## Update
 
-**28 December 2026 (v1.62.0 to v1.64.3):** New **Trophy Shelf** (the cup at the top, or T): top 10s, rankings, best-of and most anticipated lists from your YouTube channels, one year at a time. It sits beside the carousel, wall and spine shelf, with filters for year, topic, channel, favourites and not watched. Videos you finish get a green tick. With editing on, you can star favourites, search another year, add any YouTube video by its link (its year is worked out for you) and remove the ones you don't want. **Export everything** includes it all. It needs the helper.
+**29 December 2026 (v1.62.0 to v1.65.1):** New **Trophy Shelf** (the cup at the top, or T): top 10s, rankings, best-of and most anticipated lists from your YouTube channels, one year at a time. It sits beside the carousel, wall and spine shelf, with filters for year, topic, channel, favourites and not watched. Star your favourites any time; videos you finish get a green tick, and **History** shows the last 10 you watched. With editing on, you can search another year, add any YouTube video by its link (its year is worked out for you) and remove the ones you don't want. **Export everything** includes it all. It needs the helper.
 
 **28 December 2026 (v1.60.5 to v1.61.5):** The Genuine / Bootleg / Print & play stamp now sits on the bottom-left corner of a game's cover and looks hand-pressed, with patches of missing ink, while the word on it stays easy to read.
 
